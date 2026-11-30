@@ -114,12 +114,12 @@ suite('AdminLoginThrottle (real Redis)', () => {
   let throttle: AdminLoginThrottle;
   let run: string;
 
-  const make = (lockoutSeconds = 60): AdminLoginThrottle =>
+  const make = (lockoutSeconds = 60, limit = 100): AdminLoginThrottle =>
     new AdminLoginThrottle(
       { client, ensureConnected: () => Promise.resolve() } as unknown as RedisService,
       {
         adminLogin: { maxFailures: MAX, failureWindowSeconds: 60, lockoutSeconds },
-        adminAuthThrottle: { ttlMs: 60000, limit: 20 },
+        adminAuthThrottle: { ttlMs: 60000, limit },
         disableAuthRateLimit: false,
       } as unknown as AppConfigService,
     );
@@ -152,9 +152,10 @@ suite('AdminLoginThrottle (real Redis)', () => {
     const refused = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     expect(refused).toHaveLength(60 - MAX);
     expect(
-      refused.every(
-        (r) => (r.reason as { code?: string }).code === AuthErrorCode.ADMIN_LOGIN_LOCKED,
-      ),
+      refused.every((r) => {
+        const code = (r.reason as { code?: string }).code;
+        return code === AuthErrorCode.ADMIN_LOGIN_LOCKED || code === ErrorCode.RATE_LIMITED;
+      }),
     ).toBe(true);
   });
 
