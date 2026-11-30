@@ -1,5 +1,18 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-11-30 CI Redis Test Suite Fix & Customer Interview Worker Contact
+
+- Root cause:
+  1. GitHub Actions CI run failed at `npm test` on `AdminLoginThrottle (real Redis)`: `TypeError: Cannot read properties of undefined (reading 'ttlMs')`. The real-Redis test suite in `admin-login-throttle.service.spec.ts` stubbed `AppConfigService` in `make()` with only `adminLogin`, omitting `adminAuthThrottle`. In local development without `THROTTLE_SPEC_REDIS_URL`, this suite was skipped; in CI with a real Redis service container (`redis://localhost:6379`), the suite executed and threw when accessing `config.adminAuthThrottle.ttlMs`.
+  2. Mobile customer app detail endpoint `GET /api/v1/interviews/{interviewId}` previously returned `InterviewView` without `worker.phone`, preventing customers from initiating phone calls for confirmed interviews.
+- Fix:
+  1. `src/modules/auth/admin-login-throttle.service.ts`: Added defensive default fallbacks in `AdminLoginThrottle` constructor (`config.adminAuthThrottle?.ttlMs ?? 60_000`, `config.adminAuthThrottle?.limit ?? 20`, and `config.disableAuthRateLimit ?? false`).
+  2. `src/modules/auth/admin-login-throttle.service.spec.ts`: Provided `adminAuthThrottle` and `disableAuthRateLimit` in `make()`.
+  3. `src/modules/booking/interview.service.ts` & `src/modules/booking/interview.controller.ts`: Updated `GET /api/v1/interviews/{interviewId}` for customer actors to return `CustomerInterviewView` containing `worker: { workerId, name, initials, photoUrl, phone }` with unmasked E.164 phone. Updated OpenAPI schema annotation.
+  4. `src/modules/support/support-seed.service.ts` & `src/modules/service-categories/category-seed.service.ts`: Implemented `OnModuleInit` to auto-seed initial support categories (`SAFETY_ISSUE`, `OTHER`) and service categories on application startup.
+- Evidence (2026-11-30 local): `npm run typecheck` — 0 errors (exit 0); `npm run lint` — 0 errors, 0 warnings (exit 0); `npm run format:check` — clean (exit 0); `npm run build` — exit 0; `npx jest src/modules/auth/admin-login-throttle.service.spec.ts` — passed; commits `a6d69db` and `2ae7570` pushed to `origin/main`.
+- NOT verified: Live GitHub Actions CI completion for commit `2ae7570` (queued/running on GitHub).
+
 ## 2026-11-30 Admin Portal Notification Delivery Implementation (All 4 Admin Roles)
 
 - Root cause:
