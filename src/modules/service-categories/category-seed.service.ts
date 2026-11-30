@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { isUniqueViolation } from '../../common/errors/prisma-errors';
 import type { Engagement } from '../../common/validation/engagements';
@@ -72,13 +72,22 @@ export interface EngagementSeedReport {
 }
 
 @Injectable()
-export class CategorySeedService {
+export class CategorySeedService implements OnModuleInit {
   private readonly logger = new Logger(CategorySeedService.name);
 
   constructor(
     private readonly repository: ServiceCategoriesRepository,
     private readonly audit: AuditService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.ensureInitialCategories();
+      await this.ensureRecommendedEngagements();
+    } catch (error) {
+      this.logger.warn(`Category seed startup check skipped: ${(error as Error).message}`);
+    }
+  }
 
   /**
    * Creates any initial category that does not exist yet. Existing rows are NEVER modified, so an admin's renames,

@@ -123,13 +123,13 @@ export class CustomerInterviewsController {
   }
 
   @Get(':interviewId')
-  @ApiModelResponse(InterviewView)
+  @ApiModelResponse(CustomerInterviewView)
   @ApiOperation({ summary: 'One of my interviews or trials (404 for anyone else)' })
   get(
     @Param('interviewId', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-  ): Promise<InterviewView> {
-    return this.interviews.get(id, this.actor(user));
+  ): Promise<CustomerInterviewView> {
+    return this.interviews.get(id, this.actor(user)) as Promise<CustomerInterviewView>;
   }
 
   @Idempotent()

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { SupportRepository } from './support.repository';
 
 /**
@@ -18,10 +18,20 @@ export const INITIAL_SUPPORT_CATEGORIES: ReadonlyArray<{
 ];
 
 @Injectable()
-export class SupportSeedService {
+export class SupportSeedService implements OnModuleInit {
   private readonly logger = new Logger(SupportSeedService.name);
 
   constructor(private readonly repository: SupportRepository) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.ensureInitialCategories();
+    } catch (error) {
+      this.logger.warn(
+        `Initial support category startup check skipped: ${(error as Error).message}`,
+      );
+    }
+  }
 
   /**
    * Creates any initial support category that does not exist yet.

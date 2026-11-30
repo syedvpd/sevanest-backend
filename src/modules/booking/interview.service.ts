@@ -237,7 +237,10 @@ export class InterviewService {
     };
   }
 
-  async get(interviewId: string, actor: BookingActor): Promise<InterviewView> {
+  async get(
+    interviewId: string,
+    actor: BookingActor,
+  ): Promise<InterviewView | CustomerInterviewView> {
     const session = await this.repo.findById(interviewId);
     if (!session) throw this.notFound();
     const booking = await this.bookingRepo.findById(session.bookingId);
@@ -250,6 +253,24 @@ export class InterviewService {
         ...view,
         customerPhone: contact?.phone ?? null,
         customerName: contact?.name ?? null,
+      };
+    }
+    if (actor.kind === 'CUSTOMER') {
+      const d = booking.workerId
+        ? (await this.bookings.workerDisplays([booking.workerId])).get(booking.workerId)
+        : undefined;
+      return {
+        ...view,
+        worker:
+          booking.workerId && d
+            ? {
+                workerId: booking.workerId,
+                name: d.name,
+                initials: d.initials,
+                photoUrl: d.photoUrl,
+                phone: d.phone ?? null,
+              }
+            : null,
       };
     }
     return view;
