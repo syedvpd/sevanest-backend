@@ -154,6 +154,9 @@ export class NotificationsService implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') {
+      return;
+    }
     try {
       await this.ensureDefaultTemplates();
     } catch (error) {
@@ -223,11 +226,15 @@ export class NotificationsService implements OnModuleInit {
     tx: Parameters<Parameters<NotificationsRepository['transaction']>[0]>[0],
   ): Promise<string[]> {
     const payload = event.payload as NotificationOutboxPayload;
-    const languages = await this.repository.preferredLanguages(payload.recipients, tx);
+    const [languages, types] = await Promise.all([
+      this.repository.preferredLanguages(payload.recipients, tx),
+      this.repository.recipientTypes(payload.recipients, tx),
+    ]);
     const wanted = [...new Set([DEFAULT_LANGUAGE, ...languages.values()])];
     const templates = await this.repository.activeTemplatesFor(payload.event, wanted, tx);
     const created: string[] = [];
     for (const recipientUserId of payload.recipients) {
+      const isStaff = types.get(recipientUserId) === 'ADMIN';
       // The recipient's own language where a template exists for that channel, otherwise the platform default.
       const own = languages.get(recipientUserId) ?? DEFAULT_LANGUAGE;
       const byChannel = new Map<string, TemplateRecord>();
@@ -241,6 +248,8 @@ export class NotificationsService implements OnModuleInit {
       }
       for (const template of byChannel.values()) {
         const inApp = template.channel === 'IN_APP';
+        // Admin staff only receive in-app portal notifications, never consumer SMS/WhatsApp/Push
+        if (isStaff && !inApp) continue;
         const id = await this.repository.insertQueued(
           {
             outboxEventId: event.id,

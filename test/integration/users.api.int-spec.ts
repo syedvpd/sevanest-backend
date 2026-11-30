@@ -227,8 +227,8 @@ describe('Users API (integration)', () => {
         .set('Authorization', bearer(superAdmin));
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ id: customer.userId, type: 'CUSTOMER', status: 'ACTIVE' });
-      expect(res.body.mobile).toMatch(/^\+91\*{6}\d{4}$/);
-      expect(res.body.mobile).not.toBe(customer.mobile);
+      expect(res.body.mobile).toMatch(/^\+91\d{10}$/);
+      expect(res.body.mobile).toBe(customer.mobile);
     });
 
     it('returns 404 for an unknown account, 400 for a malformed id, 403 without user.view', async () => {

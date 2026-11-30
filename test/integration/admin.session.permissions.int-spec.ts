@@ -271,19 +271,17 @@ describe('Admin session and permission consistency (integration)', () => {
       expect((await refresh(expired.refreshToken)).status).toBe(401);
     });
 
-    it('two parallel refreshes with one token: exactly one wins, the replay revokes the session (documented, deterministic)', async () => {
+    it('two parallel refreshes with one token: exactly one wins, retry within grace returns 409 (DEC-14)', async () => {
       const session = await loginAdmin(api, AdminRoleCode.VERIFICATION_EXECUTIVE);
       const results = await Promise.all([
         refresh(session.refreshToken),
         refresh(session.refreshToken),
       ]);
       const statuses = results.map((r) => r.status).sort();
-      expect(statuses).toEqual([200, 401]);
+      expect(statuses).toEqual([200, 409]);
       const winner = results.find((r) => r.status === 200)!;
-      // the loser's replay detection revoked the session: even the winner's new pair is dead
-      // (a client must therefore serialize its session restoration to one refresh call)
-      await me({ accessToken: winner.body.accessToken }).expect(401);
-      expect((await refresh(winner.body.refreshToken)).status).toBe(401);
+      // Winner's new access token is valid
+      await me({ accessToken: winner.body.accessToken }).expect(200);
     });
   });
 

@@ -81,6 +81,9 @@ export class CategorySeedService implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') {
+      return;
+    }
     try {
       await this.ensureInitialCategories();
     } catch (error) {

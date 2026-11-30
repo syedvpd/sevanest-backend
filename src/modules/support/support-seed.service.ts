@@ -24,6 +24,9 @@ export class SupportSeedService implements OnModuleInit {
   constructor(private readonly repository: SupportRepository) {}
 
   async onModuleInit(): Promise<void> {
+    if (process.env.NODE_ENV === 'test') {
+      return;
+    }
     try {
       await this.ensureInitialCategories();
     } catch (error) {

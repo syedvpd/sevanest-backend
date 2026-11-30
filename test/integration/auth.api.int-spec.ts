@@ -682,12 +682,12 @@ describe('Auth API (integration)', () => {
         ),
       );
       expect(results.filter((r) => r.status === 200)).toHaveLength(1);
-      expect(results.filter((r) => r.status === 401)).toHaveLength(4);
-      // Deterministic policy: the losers replayed a rotated token, so the session ends revoked.
+      expect(results.filter((r) => r.status === 409)).toHaveLength(4);
+      // Under DEC-14, parallel retries within grace receive 409 and do not revoke the winner's session
       const stored = await api.prisma.session.findUniqueOrThrow({
         where: { id: session.sessionId },
       });
-      expect(stored.revokedAt).not.toBeNull();
+      expect(stored.revokedAt).toBeNull();
     });
 
     it('rejects unknown, malformed and missing tokens without detail', async () => {

@@ -662,7 +662,7 @@ describe('Customers API (integration)', () => {
       expect(page.body.meta).toMatchObject({ page: 1, limit: 2 });
       expect(page.body.meta.total).toBeGreaterThanOrEqual(3);
       for (const row of page.body.data as Array<Record<string, string>>) {
-        expect(row.mobile).toMatch(/^\+91\*{6}\d{4}$/);
+        expect(row.mobile).toMatch(/^\+91\d{10}$/);
         expect(Object.keys(row).sort()).toEqual([
           'accountStatus',
           'createdAt',

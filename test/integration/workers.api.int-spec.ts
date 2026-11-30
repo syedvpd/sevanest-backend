@@ -652,7 +652,7 @@ describe('Workers API (integration)', () => {
           'userId',
           'verificationLevel',
         ]);
-        expect(row.mobile).toMatch(/^\+91\*{6}\d{4}$/);
+        expect(row.mobile).toMatch(/^\+91\d{10}$/);
       }
 
       const byCategory = await as(superAdmin).get(

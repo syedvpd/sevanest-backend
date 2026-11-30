@@ -238,7 +238,7 @@ describe('Admin API (integration)', () => {
         .get(`${USERS}?type=CUSTOMER&status=ACTIVE&limit=100`)
         .expect(200);
       const mine = customers.body.data.find((u: { id: string }) => u.id === customer.userId);
-      expect(mine.mobile).toMatch(/\*/);
+      expect(mine.mobile).toMatch(/^\+91\d{10}$/);
       expect(JSON.stringify(customers.body)).not.toMatch(/passwordHash|password_hash|refresh/i);
       expect((await as(api, viewer).get(`${USERS}?type=ROBOT`)).status).toBe(400);
       expect((await as(api, viewer).get(`${USERS}?limit=1000`)).status).toBe(400);

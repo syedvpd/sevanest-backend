@@ -27,6 +27,7 @@ import {
 import { INTERVIEW_SLOT_MINUTES } from '../search/search.service';
 import { BookingRecord, BookingRepository } from './booking.repository';
 import { BookingActor, BookingErrorCode, BookingService } from './booking.service';
+import type { WorkerDisplayView } from './dto/booking.dto';
 import { InterviewRecord, InterviewRepository } from './interview.repository';
 
 export const InterviewErrorCode = {
@@ -159,13 +160,18 @@ export class InterviewService {
       ...new Set(items.map((i) => i.bookingId)),
     ]);
     const workerOf = new Map(bookings.map((b) => [b.id, b.workerId]));
-    const displays = await this.bookings.workerDisplays([
-      ...new Set([...workerOf.values()].filter((id): id is string => !!id)),
+    const workerIds = [...new Set([...workerOf.values()].filter((id): id is string => !!id))];
+    const [displays, contacts] = await Promise.all([
+      this.bookings.workerDisplays(workerIds),
+      typeof this.workers.contactsByIds === 'function'
+        ? this.workers.contactsByIds(workerIds)
+        : Promise.resolve(new Map<string, { name: string; phone: string | null }>()),
     ]);
     return {
       data: items.map((i) => {
         const id = workerOf.get(i.bookingId);
         const d = id ? displays.get(id) : undefined;
+        const c = id ? contacts.get(id) : undefined;
         return {
           ...toInterviewView(i, 'CUSTOMER'),
           worker:
@@ -175,7 +181,7 @@ export class InterviewService {
                   name: d.name,
                   initials: d.initials,
                   photoUrl: d.photoUrl,
-                  phone: d.phone ?? null,
+                  phone: c?.phone ?? null,
                 }
               : null,
         };
@@ -256,9 +262,16 @@ export class InterviewService {
       };
     }
     if (actor.kind === 'CUSTOMER') {
-      const d = booking.workerId
-        ? (await this.bookings.workerDisplays([booking.workerId])).get(booking.workerId)
-        : undefined;
+      const [displays, contacts] = await Promise.all([
+        booking.workerId
+          ? this.bookings.workerDisplays([booking.workerId])
+          : Promise.resolve(new Map<string, WorkerDisplayView>()),
+        booking.workerId && typeof this.workers.contactsByIds === 'function'
+          ? this.workers.contactsByIds([booking.workerId])
+          : Promise.resolve(new Map<string, { name: string; phone: string | null }>()),
+      ]);
+      const d = booking.workerId ? displays.get(booking.workerId) : undefined;
+      const c = booking.workerId ? contacts.get(booking.workerId) : undefined;
       return {
         ...view,
         worker:
@@ -268,7 +281,7 @@ export class InterviewService {
                 name: d.name,
                 initials: d.initials,
                 photoUrl: d.photoUrl,
-                phone: d.phone ?? null,
+                phone: c?.phone ?? null,
               }
             : null,
       };

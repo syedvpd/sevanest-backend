@@ -63,6 +63,7 @@ describe('Service Categories API (integration)', () => {
           'Driver',
           'Elderly Care Helper',
           'House Maid',
+          'Others',
         ].sort(),
       );
       expect(rows.every((r) => r.isEnabled)).toBe(true);

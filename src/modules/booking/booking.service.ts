@@ -2023,11 +2023,8 @@ export class BookingService {
   /** Display name (first name and last initial) and photo links for several workers, in two statements in total. */
   async workerDisplays(workerIds: string[]): Promise<Map<string, WorkerDisplayView>> {
     if (workerIds.length === 0) return new Map();
-    const [names, contacts, photos, verified] = await Promise.all([
+    const [names, photos, verified] = await Promise.all([
       this.workers.namesByIds(workerIds),
-      typeof this.workers.contactsByIds === 'function'
-        ? this.workers.contactsByIds(workerIds)
-        : Promise.resolve(new Map<string, { name: string; phone: string | null }>()),
       this.search.photoLinks(workerIds),
       this.search.verifiedIds(workerIds),
     ]);
@@ -2035,7 +2032,6 @@ export class BookingService {
     for (const id of workerIds) {
       const name = names.get(id);
       if (name === undefined) continue;
-      const contact = contacts.get(id);
       const { displayName, initials } = workerDisplay(name);
       out.set(id, {
         displayName,
@@ -2044,8 +2040,6 @@ export class BookingService {
         initials,
         photo: photos.get(id) ?? null,
         photoUrl: photos.get(id)?.url ?? null,
-        phone: contact?.phone ?? null,
-        mobile: contact?.phone ?? null,
       });
     }
     return out;
@@ -2091,8 +2085,12 @@ export class BookingService {
       proposedSlotAt: view.proposedSlotAt,
       proposedSlotNote: view.proposedSlotNote,
       openInterviewId: openInterviewId ?? null,
-      customerPhone: customerContact?.phone ?? null,
-      customerName: customerContact?.name ?? null,
+      ...(customerContact
+        ? {
+            customerPhone: customerContact.phone ?? null,
+            customerName: customerContact.name ?? null,
+          }
+        : {}),
       updatedAt: view.updatedAt,
     };
   }

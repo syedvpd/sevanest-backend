@@ -141,6 +141,16 @@ export class NotificationsRepository {
     return new Map(rows.filter((r) => r.lang).map((r) => [r.user_id, r.lang!]));
   }
 
+  async recipientTypes(
+    userIds: string[],
+    tx: Prisma.TransactionClient,
+  ): Promise<Map<string, string>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await tx.$queryRaw<Array<{ user_id: string; user_type: string }>>`
+      SELECT u.id AS user_id, u.type AS user_type FROM users u WHERE u.id = ANY(${userIds}::uuid[])`;
+    return new Map(rows.map((r) => [r.user_id, r.user_type]));
+  }
+
   async upsertDefaultTemplate(
     input: {
       eventCode: string;

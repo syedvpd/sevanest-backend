@@ -91,7 +91,6 @@ export class HealthController {
   ) {}
 
   @Get('live')
-  @Head('live')
   @ApiOperation({ summary: 'Liveness probe: the process is running' })
   @ApiOkResponse({
     description: 'Process is alive',
@@ -105,14 +104,30 @@ export class HealthController {
     return { status: 'ok' };
   }
 
+  @Head('live')
+  @ApiOperation({ summary: 'Liveness probe (HEAD)' })
+  headLive(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
+
   @Get('ready')
-  @Head('ready')
   @HealthCheck()
   @UseFilters(ReadinessFailureFilter)
   @ApiOperation({ summary: 'Readiness probe: PostgreSQL and Redis are reachable' })
   @ApiOkResponse({ description: 'All dependencies reachable' })
   @ApiServiceUnavailableResponse({ description: 'A dependency is unreachable' })
   ready(): Promise<HealthCheckResult> {
+    return this.health.check([
+      () => this.dependencies.database(),
+      () => this.dependencies.redisCheck(),
+    ]);
+  }
+
+  @Head('ready')
+  @HealthCheck()
+  @UseFilters(ReadinessFailureFilter)
+  @ApiOperation({ summary: 'Readiness probe (HEAD)' })
+  headReady(): Promise<HealthCheckResult> {
     return this.health.check([
       () => this.dependencies.database(),
       () => this.dependencies.redisCheck(),

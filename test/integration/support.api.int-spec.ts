@@ -54,7 +54,12 @@ describe('Support API (integration)', () => {
     it('are an admin-configured list; only enabled ones can be chosen', async () => {
       const mine = await as(api, customer).get(`${S}/categories`).expect(200);
       expect(mine.body.map((c: { id: string }) => c.id)).toContain(categoryId);
-      expect(Object.keys(mine.body[0] as object).sort()).toEqual(['code', 'id', 'name']);
+      expect(Object.keys(mine.body[0] as object).sort()).toEqual([
+        'code',
+        'id',
+        'isSafety',
+        'name',
+      ]);
 
       const disabled = (
         await as(api, admin)
@@ -316,9 +321,12 @@ describe('Support API (integration)', () => {
         'ticket.escalate',
         'ticket.close',
       ]);
-      const events = await api.prisma.outboxEvent.findMany({
+      const allEvents = await api.prisma.outboxEvent.findMany({
         where: { payload: { path: ['params', 'ticketId'], equals: id } },
       });
+      const events = allEvents.filter(
+        (e) => (e.payload as { event?: string }).event === 'TICKET_UPDATE',
+      );
       expect(
         events.map((e) => (e.payload as { params: { status: string } }).params.status).sort(),
       ).toEqual(['CLOSED', 'ESCALATED', 'IN_PROGRESS']);

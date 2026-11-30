@@ -64,7 +64,11 @@ describe('Six service categories (integration)', () => {
       expect(typeof found?.id).toBe('string');
       expect(Array.isArray(found?.engagements)).toBe(true);
     }
-    expect(INITIAL_CATEGORIES.map((c) => c.code).sort()).toEqual(SIX.map((s) => s[0]).sort());
+    expect(
+      INITIAL_CATEGORIES.map((c) => c.code)
+        .filter((c) => c !== 'OTHER')
+        .sort(),
+    ).toEqual(SIX.map((s) => s[0]).sort());
     // public responses carry no internal state
     expect(Object.keys(data[0]).sort()).toEqual([
       'allowedEngagements',

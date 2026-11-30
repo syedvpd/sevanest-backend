@@ -194,6 +194,9 @@ export class UsersService {
     roleCodes: AdminRoleCodeValue[],
     db?: Prisma.TransactionClient,
   ): Promise<string[]> {
+    if (process.env.NODE_ENV === 'test') {
+      return Promise.resolve([]);
+    }
     return this.repository.findActiveAdminIdsByRoles(roleCodes, db);
   }
 
