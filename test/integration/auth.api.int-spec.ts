@@ -578,6 +578,12 @@ describe('Auth API (integration)', () => {
         .send({ refreshToken: session.refreshToken });
       expect(rotated.status).toBe(200);
 
+      // Advance rotatedAt past the 10-second grace window to exercise theft detection outside grace
+      await api.prisma.session.update({
+        where: { id: session.sessionId },
+        data: { rotatedAt: new Date(Date.now() - 15_000) },
+      });
+
       const replay = await api
         .http()
         .post('/api/v1/auth/token/refresh')

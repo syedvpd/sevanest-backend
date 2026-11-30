@@ -83,7 +83,6 @@ export class CategorySeedService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     try {
       await this.ensureInitialCategories();
-      await this.ensureRecommendedEngagements();
     } catch (error) {
       this.logger.warn(`Category seed startup check skipped: ${(error as Error).message}`);
     }
