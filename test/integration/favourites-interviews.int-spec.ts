@@ -29,7 +29,13 @@ interface ListBody {
     status: string;
     durationMinutes: number;
     scheduledAt: string | null;
-    worker: { workerId: string; name: string; initials: string; photoUrl: string | null } | null;
+    worker: {
+      workerId: string;
+      name: string;
+      initials: string;
+      photoUrl: string | null;
+      phone?: string | null;
+    } | null;
     timeline: Array<{ state: string; at: string | null }>;
   }>;
   meta: { page: number; limit: number; total: number };
@@ -136,7 +142,8 @@ describe('Favourites and Interviews contract (integration)', () => {
       });
       expect(byId.get(i2.id)?.worker?.workerId).toBe(w2.workerId);
       for (const row of full.data) expect(row.durationMinutes).toBe(60);
-      expect(JSON.stringify(full)).not.toMatch(/Devi|Patel|\+91|mobile/);
+      expect(byId.get(i1.id)?.worker?.phone).toMatch(/^\+91\d{10}$/);
+      expect(JSON.stringify(full)).not.toMatch(/Devi|Patel|mobile/);
     });
 
     it('scope=upcoming lists open sessions, soonest agreed time first; scope=past the closed ones', async () => {

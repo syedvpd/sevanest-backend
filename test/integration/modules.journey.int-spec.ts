@@ -84,7 +84,7 @@ describe('Auth -> Users -> Customers journey and OpenAPI contract (integration)'
       verificationStatus: 'VERIFIED',
       accountStatus: 'ACTIVE',
     });
-    expect(found.body.data[0].mobile).not.toBe(session.mobile);
+    expect(found.body.data[0].mobile).toBe(session.mobile);
     await api
       .http()
       .patch(`/api/v1/admin/customers/${profile.body.id}/verification-status`)

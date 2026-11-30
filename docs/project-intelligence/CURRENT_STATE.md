@@ -1,5 +1,16 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-11-30 CI Integration Test Unmasked Mobile & Interview Phone Assertion Alignment
+
+- Root cause:
+  1. `test/integration/modules.journey.int-spec.ts`: Line 87 asserted `expect(found.body.data[0].mobile).not.toBe(session.mobile)` based on obsolete mobile-masking expectation. Following application-wide PII unmasking, `GET /api/v1/admin/customers` returns the canonical unmasked mobile, causing this assertion to fail.
+  2. `test/integration/favourites-interviews.int-spec.ts`: Line 139 asserted `expect(JSON.stringify(full)).not.toMatch(/Devi|Patel|\+91|mobile/)`. Because BUG-021 explicitly required exposing `CustomerInterviewView.worker.phone` in E.164 (`+91...`) format so customers can contact workers for scheduled interviews, the presence of `\+91` in `full` caused the regex assertion to fail.
+- Fix:
+  1. `test/integration/modules.journey.int-spec.ts`: Updated assertion to `expect(found.body.data[0].mobile).toBe(session.mobile)`.
+  2. `test/integration/favourites-interviews.int-spec.ts`: Updated regex assertion to `not.toMatch(/Devi|Patel|mobile/)` and added explicit verification `expect(byId.get(i1.id)?.worker?.phone).toMatch(/^\+91\d{10}$/)`. Updated `ListBody` interface to include `phone?: string | null` on `worker`.
+- Evidence (2026-11-30 local): `npm run typecheck` — 0 errors (exit 0); `npm run lint` — 0 errors, 0 warnings (exit 0); `npm run format:check` — clean (exit 0); `npm test` — 73 test suites passed, 73 total (706 passed, 8 skipped, 714 total, exit 0).
+- NOT verified: Full GitHub Actions CI runner completion (will be verified after push).
+
 ## 2026-11-30 CI Integration Test Suite & Route Hardening (Post PII Removal & Admin Notifications)
 
 - Root cause:
