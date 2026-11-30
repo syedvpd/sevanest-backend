@@ -9,6 +9,8 @@ import { PasswordHasher } from '../../common/security/password-hasher.service';
 import { AppConfigService } from '../../config/app-config.service';
 import type { Prisma, UserStatus, UserType } from '../../generated/prisma/client';
 import { AdminRoleCodeValue, PermissionCode } from './rbac.constants';
+import { NotificationEvent } from '../../common/outbox/notification-events';
+import { OutboxService } from '../../common/outbox/outbox.service';
 import { UserEvents } from './user-events';
 import { UsersRepository } from './users.repository';
 import type { Actor, RoleAndPermissions, UserCredentialRecord, UserRecord } from './users.types';
@@ -33,6 +35,7 @@ export class UsersService {
     private readonly events: UserEvents,
     private readonly hasher: PasswordHasher,
     private readonly config: AppConfigService,
+    private readonly outbox?: OutboxService,
   ) {}
 
   findById(id: string): Promise<UserRecord | null> {
@@ -184,6 +187,17 @@ export class UsersService {
   }
 
   /**
+   * User IDs of active administrators holding any of the specified roles (deduplicated).
+   * Used to route operational and admin in-app notifications.
+   */
+  findActiveAdminIdsByRoles(
+    roleCodes: AdminRoleCodeValue[],
+    db?: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    return this.repository.findActiveAdminIdsByRoles(roleCodes, db);
+  }
+
+  /**
    * First OTP verification for a mobile creates the account (FRD FM-01 "if the number is new"). Concurrent first
    * verifications race on the unique mobile; the loser re-reads the winner's row.
    */
@@ -208,6 +222,39 @@ export class UsersService {
           },
           tx,
         );
+        if (this.outbox) {
+          if (type === 'CUSTOMER') {
+            const superAdminIds = await this.repository.findActiveAdminIdsByRoles(
+              ['SUPER_ADMIN'],
+              tx,
+            );
+            if (superAdminIds.length > 0) {
+              await this.outbox.notify(
+                {
+                  event: NotificationEvent.CUSTOMER_REGISTERED,
+                  recipients: superAdminIds,
+                  params: { customerId: created.id },
+                },
+                tx,
+              );
+            }
+          } else if (type === 'WORKER') {
+            const adminIds = await this.repository.findActiveAdminIdsByRoles(
+              ['SUPER_ADMIN', 'VERIFICATION_EXECUTIVE'],
+              tx,
+            );
+            if (adminIds.length > 0) {
+              await this.outbox.notify(
+                {
+                  event: NotificationEvent.WORKER_REGISTERED,
+                  recipients: adminIds,
+                  params: { workerId: created.id },
+                },
+                tx,
+              );
+            }
+          }
+        }
         return created;
       });
       return { user, isNewUser: true };

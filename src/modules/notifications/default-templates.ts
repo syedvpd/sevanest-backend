@@ -164,6 +164,31 @@ export const DEFAULT_IN_APP_TEMPLATES: ReadonlyArray<{
     title: 'Attendance exception',
     body: 'An attendance exception was recorded for a booking.',
   },
+  {
+    event: 'CUSTOMER_REGISTERED',
+    title: 'New customer registration',
+    body: 'A new customer has registered.',
+  },
+  {
+    event: 'WORKER_REGISTERED',
+    title: 'New worker registration',
+    body: 'A new worker has registered.',
+  },
+  {
+    event: 'WORKER_APPLICATION_SUBMITTED',
+    title: 'Worker application submitted',
+    body: 'A worker profile was submitted for verification.',
+  },
+  {
+    event: 'DOCUMENTS_SUBMITTED',
+    title: 'Verification documents submitted',
+    body: 'New documents were submitted for {{checkType}} verification.',
+  },
+  {
+    event: 'TICKET_CREATED',
+    title: 'New support ticket',
+    body: 'A new support ticket was opened.',
+  },
 ];
 
 /**

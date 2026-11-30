@@ -238,6 +238,22 @@ export class UsersRepository {
     });
   }
 
+  /**
+   * User IDs of active administrators holding any of the specified roles (deduplicated).
+   * Used to route operational and admin in-app notifications.
+   */
+  async findActiveAdminIdsByRoles(roleCodes: string[], db: Db = this.prisma): Promise<string[]> {
+    if (roleCodes.length === 0) return [];
+    const rows = await db.userRole.findMany({
+      where: {
+        role: { code: { in: roleCodes } },
+        user: { status: 'ACTIVE', type: 'ADMIN' },
+      },
+      select: { userId: true },
+    });
+    return [...new Set(rows.map((r) => r.userId))];
+  }
+
   async roleCodesOf(userId: string, db: Db = this.prisma): Promise<string[]> {
     const rows = await db.userRole.findMany({
       where: { userId },

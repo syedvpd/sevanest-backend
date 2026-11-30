@@ -25,6 +25,7 @@ import { ProviderError } from '../../integrations/provider-error';
 import { AlertsService } from '../alerts/alerts.service';
 import { BookingService } from '../booking/booking.service';
 import { PermissionCode } from '../users/rbac.constants';
+import { UsersService } from '../users/users.service';
 import {
   AdminPaymentListQuery,
   AdminPaymentView,
@@ -127,6 +128,7 @@ export class PaymentService {
     private readonly outbox: OutboxService,
     private readonly alerts: AlertsService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+    private readonly users?: UsersService,
   ) {}
 
   // --- fees (admin) ------------------------------------------------------------------------------------------
@@ -1507,10 +1509,18 @@ export class PaymentService {
           },
           tx,
         );
+        const recipients = [payment.customerUserId];
+        if (typeof this.users?.findActiveAdminIdsByRoles === 'function') {
+          const adminIds = await this.users.findActiveAdminIdsByRoles(
+            ['OPERATIONS_ADMIN', 'SUPER_ADMIN'],
+            tx,
+          );
+          recipients.push(...adminIds);
+        }
         await this.outbox.notify(
           {
             event: NotificationEvent.PAYMENT_FAILED,
-            recipients: [payment.customerUserId],
+            recipients: [...new Set(recipients)],
             params: { bookingId: payment.bookingId, paymentId: payment.id },
           },
           tx,

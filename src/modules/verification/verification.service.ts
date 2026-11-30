@@ -166,11 +166,18 @@ export class VerificationService {
   async notifyRecheckDue(limit = 100): Promise<number> {
     return this.repository.transaction(async (tx) => {
       const due = await this.repository.claimRecheckDue(limit, tx);
+      const adminIds =
+        typeof this.users?.findActiveAdminIdsByRoles === 'function'
+          ? await this.users.findActiveAdminIdsByRoles(
+              ['SUPER_ADMIN', 'VERIFICATION_EXECUTIVE'],
+              tx,
+            )
+          : [];
       for (const row of due) {
         await this.outbox.notify(
           {
             event: NotificationEvent.RECHECK_DUE,
-            recipients: [row.userId],
+            recipients: [...new Set([row.userId, ...adminIds])],
             params: { checkType: row.checkType },
           },
           tx,
@@ -442,6 +449,23 @@ export class VerificationService {
         },
         tx,
       );
+      const adminIds =
+        typeof this.users?.findActiveAdminIdsByRoles === 'function'
+          ? await this.users.findActiveAdminIdsByRoles(
+              ['SUPER_ADMIN', 'VERIFICATION_EXECUTIVE'],
+              tx,
+            )
+          : [];
+      if (adminIds.length > 0) {
+        await this.outbox.notify(
+          {
+            event: NotificationEvent.DOCUMENTS_SUBMITTED,
+            recipients: adminIds,
+            params: { workerId: ref.workerId, checkType },
+          },
+          tx,
+        );
+      }
     });
     return this.workerView(ref.workerId);
   }

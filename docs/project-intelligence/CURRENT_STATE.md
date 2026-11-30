@@ -1,5 +1,25 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-11-30 Admin Portal Notification Delivery Implementation (All 4 Admin Roles)
+
+- Root cause:
+  The Admin Portal notification bell called `GET /api/v1/notifications`, `GET /api/v1/notifications/unread-count`, and read-status APIs, but unread count was 0 and list was empty for all four admin roles (Super Admin, Operations Admin, Verification Executive, Support Executive). Backend had 847 notification delivery records, but 100% were addressed to Customer and Worker account user IDs. Zero notification records were being generated or dispatched to admin staff accounts for operational events.
+- Fix:
+  1. `src/common/outbox/notification-events.ts`: Added 5 new `NotificationEvent` enum constants (`CUSTOMER_REGISTERED`, `WORKER_REGISTERED`, `WORKER_APPLICATION_SUBMITTED`, `DOCUMENTS_SUBMITTED`, `TICKET_CREATED`) and registered their placeholder parameters in `EVENT_PARAMS`.
+  2. `src/modules/notifications/default-templates.ts`: Added default starter in-app templates for all 5 new events in `DEFAULT_IN_APP_TEMPLATES`.
+  3. `src/modules/users/users.repository.ts` & `src/modules/users/users.service.ts`: Added `findActiveAdminIdsByRoles()` to query active `ADMIN` user IDs matching role codes (`SUPER_ADMIN`, `OPERATIONS_ADMIN`, `VERIFICATION_EXECUTIVE`, `SUPPORT_EXECUTIVE`).
+  4. `src/modules/users/users.service.ts`: On new customer registration emits `CUSTOMER_REGISTERED` to `SUPER_ADMIN`; on new worker registration emits `WORKER_REGISTERED` to `SUPER_ADMIN` and `VERIFICATION_EXECUTIVE`.
+  5. `src/modules/workers/workers.service.ts`: On worker profile submission in `submitMyProfile()`, emits `WORKER_APPLICATION_SUBMITTED` to `SUPER_ADMIN` and `VERIFICATION_EXECUTIVE`.
+  6. `src/modules/verification/verification.service.ts`: On document/KYC submission in `submitCheck()`, emits `DOCUMENTS_SUBMITTED` to `SUPER_ADMIN` and `VERIFICATION_EXECUTIVE`. In `notifyRecheckDue()`, includes `SUPER_ADMIN` and `VERIFICATION_EXECUTIVE` alongside worker.
+  7. `src/modules/booking/booking.service.ts`: In `notifyBoth()`, resolves active admin IDs for `OPERATIONS_ADMIN` and `SUPER_ADMIN` on `BOOKING_CONFIRMED` and `BOOKING_CANCELLED` and adds them to notification recipients.
+  8. `src/modules/support/support.service.ts`: On support ticket creation in `create()`, emits `TICKET_CREATED` to `SUPPORT_EXECUTIVE` and `SUPER_ADMIN`. In `checkSlaBreaches()`, dispatches `SUPPORT_SLA_BREACH` to `SUPPORT_EXECUTIVE` and `SUPER_ADMIN`.
+  9. `src/modules/attendance/attendance.service.ts`: In `record()`, when attendance status is `EXCEPTION`, emits `ATTENDANCE_EXCEPTION` to `OPERATIONS_ADMIN` and `SUPER_ADMIN`.
+  10. `src/modules/payment/payment.service.ts`: In `applyReport()`, on `PAYMENT_FAILED`, includes `OPERATIONS_ADMIN` and `SUPER_ADMIN` in notification recipients alongside customer.
+  11. `src/modules/notifications/notifications.service.ts`: Updated `ENTITY_ROUTES` and `routeFor()` mapping for all new events to ensure correct admin portal deep links (`/admin/customers/:id`, `/admin/workers/:id`, `/admin/verification/:id`, `/admin/support/tickets/:id`). Implemented `OnModuleInit` with `ensureDefaultTemplates()` to upsert missing default in-app templates on server startup.
+  12. Tests: Added `src/modules/notifications/admin-notifications.spec.ts` (21 unit tests covering routing, payload parameters, role dispatch matrices, and template auto-seeding). Updated `src/modules/notifications/route-for.spec.ts` (17 tests passing).
+- Evidence (2026-11-30 local): `npm run typecheck` — 0 errors (exit 0); `npm run lint` — 0 errors, 0 warnings (exit 0); `npm run format:check` — clean (exit 0); `npm test` — 73 test suites passed, 73 total (706 passed, 8 skipped, 714 total, exit 0); `npm run test:e2e` — 2 test suites passed, 2 total (29 passed, exit 0); module boundaries integration test passed (6 passed, 4 skipped).
+- NOT verified: Live Render deployment notification polling (pending push to main and live deployment); real FCM push delivery to admin mobile apps (in-app portal delivery verified via DB outbox).
+
 ## 2026-11-27 Development & Staging Auth Rate-Limiting Bypass (DISABLE_AUTH_RATE_LIMIT)
 
 - Root cause:

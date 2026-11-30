@@ -224,6 +224,20 @@ export class SupportService {
         },
         tx,
       );
+      const adminIds =
+        typeof this.users?.findActiveAdminIdsByRoles === 'function'
+          ? await this.users.findActiveAdminIdsByRoles(['SUPER_ADMIN', 'SUPPORT_EXECUTIVE'], tx)
+          : [];
+      if (adminIds.length > 0) {
+        await this.outbox.notify(
+          {
+            event: NotificationEvent.TICKET_CREATED,
+            recipients: adminIds,
+            params: { ticketId: created.id },
+          },
+          tx,
+        );
+      }
       return created;
     });
     return this.detail(ticket);
@@ -389,11 +403,21 @@ export class SupportService {
           );
           await this.notifyCreator(ticket, 'ESCALATED', tx);
         }
-        if (ticket.assignedToUserId) {
+        const supportAdminIds =
+          typeof this.users?.findActiveAdminIdsByRoles === 'function'
+            ? await this.users.findActiveAdminIdsByRoles(['SUPER_ADMIN', 'SUPPORT_EXECUTIVE'], tx)
+            : [];
+        const recipients = [
+          ...new Set([
+            ...(ticket.assignedToUserId ? [ticket.assignedToUserId] : []),
+            ...supportAdminIds,
+          ]),
+        ];
+        if (recipients.length > 0) {
           await this.outbox.notify(
             {
               event: NotificationEvent.SUPPORT_SLA_BREACH,
-              recipients: [ticket.assignedToUserId],
+              recipients,
               params: { ticketId: ticket.id, priority: ticket.priority ?? 'unset' },
             },
             tx,

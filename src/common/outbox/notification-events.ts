@@ -56,6 +56,16 @@ export const NotificationEvent = {
   SUPPORT_SLA_BREACH: 'SUPPORT_SLA_BREACH',
   /** Staff (payment.manage): a money problem needs a person. */
   PAYMENT_EXCEPTION_ALERT: 'PAYMENT_EXCEPTION_ALERT',
+  /** Admin: a new customer registered. */
+  CUSTOMER_REGISTERED: 'CUSTOMER_REGISTERED',
+  /** Admin: a new worker registered. */
+  WORKER_REGISTERED: 'WORKER_REGISTERED',
+  /** Admin: a worker submitted their onboarding profile. */
+  WORKER_APPLICATION_SUBMITTED: 'WORKER_APPLICATION_SUBMITTED',
+  /** Admin: verification documents submitted for review. */
+  DOCUMENTS_SUBMITTED: 'DOCUMENTS_SUBMITTED',
+  /** Admin: a new support ticket was created. */
+  TICKET_CREATED: 'TICKET_CREATED',
 } as const;
 
 export type NotificationEventCode = (typeof NotificationEvent)[keyof typeof NotificationEvent];
@@ -96,6 +106,11 @@ export const EVENT_PARAMS: Record<NotificationEventCode, readonly string[]> = {
   TICKET_MESSAGE: ['ticketId'],
   SUPPORT_SLA_BREACH: ['ticketId', 'priority'],
   PAYMENT_EXCEPTION_ALERT: ['exceptionId', 'kind', 'paymentId'],
+  CUSTOMER_REGISTERED: ['customerId'],
+  WORKER_REGISTERED: ['workerId'],
+  WORKER_APPLICATION_SUBMITTED: ['workerId'],
+  DOCUMENTS_SUBMITTED: ['workerId', 'checkType'],
+  TICKET_CREATED: ['ticketId'],
 };
 
 export interface NotificationOutboxPayload {

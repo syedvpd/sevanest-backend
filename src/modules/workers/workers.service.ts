@@ -13,6 +13,8 @@ import { changedFieldNames } from '../../common/validation/fields';
 import { maskMobile, normalizeIndianMobile } from '../../common/validation/indian-mobile';
 import { assertLanguageSupported } from '../../common/validation/language';
 import { AppConfigService } from '../../config/app-config.service';
+import { NotificationEvent } from '../../common/outbox/notification-events';
+import { OutboxService } from '../../common/outbox/outbox.service';
 import type { WorkerOnboardingStatus } from '../../generated/prisma/client';
 import { ServiceCategoriesService } from '../service-categories/service-categories.service';
 import { UsersService } from '../users/users.service';
@@ -88,6 +90,7 @@ export class WorkersService {
     private readonly registry: WorkerSubmissionRegistry,
     private readonly blacklistHooks: WorkerBlacklistHooks,
     @Inject(MAPS_PROVIDER) private readonly maps: MapsProvider,
+    private readonly outbox?: OutboxService,
   ) {}
 
   // --- contract for other modules ---------------------------------------------------------------------------
@@ -416,6 +419,22 @@ export class WorkersService {
         },
         tx,
       );
+      if (this.outbox && typeof this.users?.findActiveAdminIdsByRoles === 'function') {
+        const adminIds = await this.users.findActiveAdminIdsByRoles(
+          ['SUPER_ADMIN', 'VERIFICATION_EXECUTIVE'],
+          tx,
+        );
+        if (adminIds.length > 0) {
+          await this.outbox.notify(
+            {
+              event: NotificationEvent.WORKER_APPLICATION_SUBMITTED,
+              recipients: adminIds,
+              params: { workerId: worker.id },
+            },
+            tx,
+          );
+        }
+      }
       return (await this.repository.findById(worker.id, tx))!;
     });
     return this.toProfileView(submitted, await this.users.findById(userId));

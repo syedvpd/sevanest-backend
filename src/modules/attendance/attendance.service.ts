@@ -5,7 +5,10 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { isUniqueViolation } from '../../common/errors/prisma-errors';
 import { Page, skipFor } from '../../common/pagination/pagination';
 import { indiaToday, isRealDate } from '../../common/time/india';
+import { NotificationEvent } from '../../common/outbox/notification-events';
+import { OutboxService } from '../../common/outbox/outbox.service';
 import { BookingService } from '../booking/booking.service';
+import { UsersService } from '../users/users.service';
 import {
   ActorKindValue,
   AdminAttendanceView,
@@ -46,6 +49,8 @@ export class AttendanceService {
     private readonly repository: AttendanceRepository,
     private readonly bookings: BookingService,
     private readonly audit: AuditService,
+    private readonly users?: UsersService,
+    private readonly outbox?: OutboxService,
   ) {}
 
   // --- recording --------------------------------------------------------------------------------------------
@@ -442,6 +447,26 @@ export class AttendanceService {
           },
           tx,
         );
+        if (
+          input.status === 'EXCEPTION' &&
+          this.outbox &&
+          typeof this.users?.findActiveAdminIdsByRoles === 'function'
+        ) {
+          const adminIds = await this.users.findActiveAdminIdsByRoles(
+            ['OPERATIONS_ADMIN', 'SUPER_ADMIN'],
+            tx,
+          );
+          if (adminIds.length > 0) {
+            await this.outbox.notify(
+              {
+                event: NotificationEvent.ATTENDANCE_EXCEPTION,
+                recipients: adminIds,
+                params: { bookingId: booking.id },
+              },
+              tx,
+            );
+          }
+        }
         return row;
       });
       return this.view(created);

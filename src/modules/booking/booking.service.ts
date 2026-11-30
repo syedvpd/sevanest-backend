@@ -19,6 +19,7 @@ import { AlertsService } from '../alerts/alerts.service';
 import { CustomersService } from '../customers/customers.service';
 import { LegalService } from '../legal/legal.service';
 import { PermissionCode } from '../users/rbac.constants';
+import { UsersService } from '../users/users.service';
 import { WorkersService } from '../workers/workers.service';
 import { evaluateRatingEligibility } from '../../common/rating/rating-eligibility';
 import { BookingLifecycleHooks } from './booking-hooks';
@@ -189,6 +190,7 @@ export class BookingService {
     private readonly alerts: AlertsService,
     private readonly config: AppConfigService,
     private readonly interviews: InterviewRepository,
+    private readonly users?: UsersService,
   ) {}
 
   private readonly logger = new Logger(BookingService.name);
@@ -1701,7 +1703,19 @@ export class BookingService {
     if (booking.workerId) {
       recipients.push((await this.workers.requireRefById(booking.workerId)).userId);
     }
-    await this.outbox.notify({ event, recipients, params }, tx);
+    if (
+      event === NotificationEvent.BOOKING_CONFIRMED ||
+      event === NotificationEvent.BOOKING_CANCELLED
+    ) {
+      if (typeof this.users?.findActiveAdminIdsByRoles === 'function') {
+        const adminIds = await this.users.findActiveAdminIdsByRoles(
+          ['OPERATIONS_ADMIN', 'SUPER_ADMIN'],
+          tx,
+        );
+        recipients.push(...adminIds);
+      }
+    }
+    await this.outbox.notify({ event, recipients: [...new Set(recipients)], params }, tx);
   }
 
   private owns(booking: BookingRecord, actor: BookingActor): boolean {

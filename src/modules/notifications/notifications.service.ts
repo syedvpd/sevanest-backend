@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { assertIfMatch } from '../../common/concurrency/if-match';
-import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { AuditService } from '../../common/audit/audit.service';
@@ -13,6 +13,7 @@ import {
   NotificationOutboxPayload,
 } from '../../common/outbox/notification-events';
 import { OutboxService } from '../../common/outbox/outbox.service';
+import { DEFAULT_IN_APP_TEMPLATES } from './default-templates';
 import { Page, skipFor } from '../../common/pagination/pagination';
 import { ProviderError } from '../../integrations/provider-error';
 import {
@@ -101,6 +102,11 @@ const ENTITY_ROUTES: Record<string, { param: string; type: string }> = {
   INTERVIEW_REQUESTED: { param: 'interviewId', type: 'interview' },
   INTERVIEW_RESPONDED: { param: 'interviewId', type: 'interview' },
   INTERVIEW_CANCELLED: { param: 'interviewId', type: 'interview' },
+  CUSTOMER_REGISTERED: { param: 'customerId', type: 'customer' },
+  WORKER_REGISTERED: { param: 'workerId', type: 'worker' },
+  WORKER_APPLICATION_SUBMITTED: { param: 'workerId', type: 'worker' },
+  DOCUMENTS_SUBMITTED: { param: 'workerId', type: 'verification' },
+  TICKET_CREATED: { param: 'ticketId', type: 'ticket' },
 };
 
 /** Where a tap on an inbox item or a push should lead, from the event and the ids in its parameters (deep link). */
@@ -112,6 +118,8 @@ export function routeFor(
   if (own && params[own.param]) return { type: own.type, id: params[own.param] };
   if (params.bookingId) return { type: 'booking', id: params.bookingId };
   if (params.ticketId) return { type: 'ticket', id: params.ticketId };
+  if (params.workerId) return { type: 'worker', id: params.workerId };
+  if (params.customerId) return { type: 'customer', id: params.customerId };
   if (params.replacementId) return { type: 'replacement', id: params.replacementId };
   if (params.paymentId) return { type: 'payment', id: params.paymentId };
   return null;
@@ -128,7 +136,7 @@ export function render(text: string, params: Record<string, string>): string {
  * idempotency key; a notification can finish only once. A failing provider never touches the business transaction.
  */
 @Injectable()
-export class NotificationsService {
+export class NotificationsService implements OnModuleInit {
   private readonly logger = new Logger(NotificationsService.name);
 
   constructor(
@@ -144,6 +152,36 @@ export class NotificationsService {
     @Inject(EMAIL_PROVIDER) private readonly email: EmailProvider,
     private readonly config: AppConfigService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.ensureDefaultTemplates();
+    } catch (error) {
+      this.logger.warn(`Could not ensure default templates: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Installs starter in-app templates for any event where no template exists yet.
+   * Safe to run on every deploy and application startup.
+   */
+  async ensureDefaultTemplates(): Promise<number> {
+    let created = 0;
+    for (const t of DEFAULT_IN_APP_TEMPLATES) {
+      if (
+        await this.repository.upsertDefaultTemplate({
+          eventCode: t.event,
+          channel: 'IN_APP',
+          language: DEFAULT_LANGUAGE,
+          title: t.title,
+          body: t.body,
+        })
+      ) {
+        created++;
+      }
+    }
+    return created;
+  }
 
   // --- outbox -> notifications -> queue ---------------------------------------------------------------------
 

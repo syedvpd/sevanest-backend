@@ -7,6 +7,8 @@ describe('routeFor (push and inbox deep links)', () => {
     replacementId: 'r1',
     interviewId: 'i1',
     ticketId: 't1',
+    customerId: 'c1',
+    workerId: 'w1',
   };
 
   it.each([
@@ -19,6 +21,11 @@ describe('routeFor (push and inbox deep links)', () => {
     ['INTERVIEW_REQUESTED', 'interview', 'i1'],
     ['INTERVIEW_RESPONDED', 'interview', 'i1'],
     ['INTERVIEW_CANCELLED', 'interview', 'i1'],
+    ['CUSTOMER_REGISTERED', 'customer', 'c1'],
+    ['WORKER_REGISTERED', 'worker', 'w1'],
+    ['WORKER_APPLICATION_SUBMITTED', 'worker', 'w1'],
+    ['DOCUMENTS_SUBMITTED', 'verification', 'w1'],
+    ['TICKET_CREATED', 'ticket', 't1'],
   ])('%s routes to its own entity (%s)', (event, type, id) => {
     expect(routeFor(ids, event)).toEqual({ type, id });
   });
