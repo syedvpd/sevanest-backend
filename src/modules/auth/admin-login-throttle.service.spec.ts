@@ -119,6 +119,8 @@ suite('AdminLoginThrottle (real Redis)', () => {
       { client, ensureConnected: () => Promise.resolve() } as unknown as RedisService,
       {
         adminLogin: { maxFailures: MAX, failureWindowSeconds: 60, lockoutSeconds },
+        adminAuthThrottle: { ttlMs: 60000, limit: 20 },
+        disableAuthRateLimit: false,
       } as unknown as AppConfigService,
     );
   const acct = (n: number | string): string => `spec-${run}-a${n}`;

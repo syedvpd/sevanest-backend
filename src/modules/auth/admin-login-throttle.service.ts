@@ -83,9 +83,9 @@ export class AdminLoginThrottle {
     config: AppConfigService,
   ) {
     this.settings = config.adminLogin;
-    this.ipWindowSeconds = config.adminAuthThrottle.ttlMs / 1000;
-    this.maxRequestsPerIp = config.adminAuthThrottle.limit;
-    this.disabled = config.disableAuthRateLimit;
+    this.ipWindowSeconds = (config.adminAuthThrottle?.ttlMs ?? 60_000) / 1000;
+    this.maxRequestsPerIp = config.adminAuthThrottle?.limit ?? 20;
+    this.disabled = config.disableAuthRateLimit ?? false;
   }
 
   static accountKey(email: string): string {
