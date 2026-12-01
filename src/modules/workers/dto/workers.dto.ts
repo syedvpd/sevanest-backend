@@ -31,6 +31,8 @@ const trim = ({ value }: { value: unknown }): unknown =>
  * limits (Q-12), so they are not product rules.
  */
 const NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u;
+const CITY_NAME = /^[\p{L}\p{M}][\p{L}\p{M} .'’-]{1,99}$/u;
+const AREA_NAME = /^(?=.*\p{L})[^<>]{2,200}$/u;
 const PINCODE = /^[1-9][0-9]{5}$/;
 
 export class WorkerAddressDto {
@@ -43,13 +45,15 @@ export class WorkerAddressDto {
   @ApiProperty({ example: 'Kukatpally' })
   @Transform(trim)
   @IsString()
-  @Length(1, 200)
+  @Length(2, 200)
+  @Matches(AREA_NAME, { message: 'area must be a valid locality name containing letters' })
   area!: string;
 
   @ApiProperty({ example: 'Hyderabad' })
   @Transform(trim)
   @IsString()
-  @Length(1, 100)
+  @Length(2, 100)
+  @Matches(CITY_NAME, { message: 'city must be a valid city name' })
   city!: string;
 
   @ApiProperty({ example: '500072' })
@@ -264,6 +268,31 @@ export class UpdateWorkerProfileDto {
   @IsOptional()
   @IsIn(['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY'])
   gender?: 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY' | null;
+
+  @ApiPropertyOptional({
+    type: () => [SkillExperienceDto],
+    description:
+      'Per-service experience in months (BUG-IOS-WA-007). Each categoryId must belong to the worker selected categories.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => SkillExperienceDto)
+  skillExperiences?: SkillExperienceDto[];
+}
+
+export class SkillExperienceDto {
+  @ApiProperty({ description: 'Selected service category ID.' })
+  @IsUUID()
+  categoryId!: string;
+
+  @ApiProperty({ minimum: 0, maximum: 1200, description: 'Experience in months for this service.' })
+  @IsInt()
+  @Min(0)
+  @Max(1200)
+  experienceMonths!: number;
 }
 
 export class SetCriminalDeclarationDto {
@@ -293,16 +322,30 @@ export class SetCriminalDeclarationDto {
 }
 
 export class SetWorkerCategoriesDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: [String],
     description: "The worker's roles (service categories). Replaces the whole set; at least one.",
   })
+  @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(20)
   @ArrayUnique()
   @IsUUID(undefined, { each: true })
-  categoryIds!: string[];
+  categoryIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [SkillExperienceDto],
+    description:
+      'Optional per-service experience list (can be sent alongside or instead of categoryIds).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => SkillExperienceDto)
+  skills?: SkillExperienceDto[];
 }
 
 export class AdminWorkerListQuery extends PageQueryDto {
@@ -395,6 +438,12 @@ export class WorkerCategoryRef {
     description: 'False when an admin disabled the category after the worker chose it.',
   })
   isEnabled!: boolean;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Per-service experience in months; null when only overall experience is set.',
+  })
+  experienceMonths?: number | null;
 }
 
 export class CriminalDeclarationView {
@@ -415,6 +464,8 @@ export class WorkerProfileResponse {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ description: 'From the verified account; read-only.' }) mobile!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Registered email if set.' })
+  email!: string | null;
   @ApiProperty({ enum: ['DRAFT', 'SUBMITTED'] }) onboardingStatus!: string;
   @ApiProperty({
     nullable: true,

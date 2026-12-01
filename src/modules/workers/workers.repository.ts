@@ -40,7 +40,7 @@ const PROFILE_SELECT = {
   createdAt: true,
   updatedAt: true,
   languages: { select: { languageCode: true }, orderBy: { languageCode: 'asc' } },
-  skills: { select: { categoryId: true } },
+  skills: { select: { categoryId: true, experienceMonths: true } },
 } satisfies Prisma.WorkerProfileSelect;
 
 type ProfileRow = Prisma.WorkerProfileGetPayload<{ select: typeof PROFILE_SELECT }>;
@@ -73,6 +73,7 @@ export interface WorkerRecord {
   blacklist: { at: Date; reason: string; byUserId: string | null } | null;
   languages: string[];
   categoryIds: string[];
+  skillExperiences?: Array<{ categoryId: string; experienceMonths: number | null }>;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -128,6 +129,10 @@ function toRecord(row: ProfileRow): WorkerRecord {
           },
     languages: row.languages.map((l) => l.languageCode),
     categoryIds: row.skills.map((s) => s.categoryId),
+    skillExperiences: row.skills.map((s) => ({
+      categoryId: s.categoryId,
+      experienceMonths: s.experienceMonths,
+    })),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -327,6 +332,27 @@ export class WorkersRepository {
     if (categoryIds.length > 0) {
       await tx.workerSkill.deleteMany({ where: { workerId, categoryId: { in: categoryIds } } });
     }
+  }
+
+  async setSkillExperiences(
+    workerId: string,
+    entries: Array<{ categoryId: string; experienceMonths: number }>,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    for (const entry of entries) {
+      await tx.workerSkill.update({
+        where: { workerId_categoryId: { workerId, categoryId: entry.categoryId } },
+        data: { experienceMonths: entry.experienceMonths },
+      });
+    }
+  }
+
+  async getCategoryCodes(workerId: string): Promise<string[]> {
+    const rows = await this.prisma.workerSkill.findMany({
+      where: { workerId },
+      select: { category: { select: { code: true } } },
+    });
+    return rows.map((r) => r.category.code);
   }
 
   async setPhotoRef(id: string, ref: string, tx: Prisma.TransactionClient): Promise<void> {

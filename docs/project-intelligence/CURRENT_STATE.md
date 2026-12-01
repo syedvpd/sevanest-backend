@@ -1,5 +1,23 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-01 Worker iOS App Bugs 001-031 Backend Gap Closure
+
+- Root cause / gaps identified:
+  1. `WorkerAddressDto` (BUG-006) accepted numeric/arbitrary `city` and `area` values without format validation.
+  2. `WorkerSkill` (BUG-007) lacked per-service `experience_months`, only supporting a single global `experienceMonths` on `worker_profiles`.
+  3. `WorkerWorkPreference` (BUG-008 & BUG-009) used `worker_id` as primary key, restricting workers to a single engagement arrangement and lacking arrangement-specific `expected_salary`, `available_days`, `shift_preference`, and arrangement-scoped `worker_time_windows`.
+  4. `WorkerTimeWindow` (BUG-031) lacked `category_id` scoping for role-specific custom availability timings, and `worker_time_windows_no_overlap` forbade identical hours across distinct roles/arrangements.
+  5. `VerificationService` & `verifiedWorkerCondition` (BUG-010) did not enforce `LICENSE` as compulsory for `DRIVER` workers while keeping `SKILL_CERTIFICATE` optional.
+  6. `SupportController.categories` (BUG-014) exposed `WORKER_CONDUCT` to workers, and `CreateTicketDto` (BUG-016) did not normalize empty string `""` for optional `bookingId`/`subject`.
+  7. `WorkerProfileResponse` (BUG-023 & BUG-024) omitted `email`, and `UsersController` lacked self-service email update (`PATCH /api/v1/users/me/email`).
+  8. `SafetyService.report` (BUG-028 & BUG-029) allowed worker reports without `bookingId` or non-empty `note` (while `alsoBlock` already defaulted to `false`).
+- Fix:
+  1. Additive migration `20261201090000_worker_preferences_experience_arrangements_roles`: added `worker_skills.experience_months`, changed `worker_work_preferences` PK to `(worker_id, engagement_preference)` with `expected_salary`, `available_days`, `shift_preference`, and added `category_id` & `engagement_preference` to `worker_time_windows` with updated GiST exclusion constraint.
+  2. Updated `WorkersModule`, `AvailabilityModule`, `SearchRepository`, `VerificationService`/`verification-eligibility.ts`, `SupportModule`, `SafetyService`, and `UsersModule`.
+  3. Added 4 unit test suites (`workers.ios-bugs.spec.ts`, `availability.ios-bugs.spec.ts`, `safety.ios-bugs.spec.ts`, `verification.driver-license.spec.ts`), integration suite `test/integration/worker.ios-bugs.int-spec.ts`, and report `docs/qa/worker-ios-bugs-001-031-backend-report.md`.
+- Evidence (2026-12-01 local): `npx prisma validate` — valid (exit 0); `npx prisma generate` — exit 0; `npm run check:migrations` — ok (1 new migration after origin/main, exit 0); `npx prisma migrate deploy` on `sevanest_test` (2,463 workers, 1,755 skills, 1,700 prefs, 1,942 windows preserved 100%) and fresh `sevanest_ios_fresh_test` (53/53 migrations) — exit 0; `npm run typecheck` — 0 errors (exit 0); `npm run lint` — 0 errors, 0 warnings (exit 0); `npm run format:check` — clean (exit 0); `npm run build` — exit 0; `npm test` — 77/77 suites passed (727 passed, 8 skipped in `admin-login-throttle.service.spec.ts` gated on `THROTTLE_SPEC_REDIS_URL`, 735 total, exit 0); `THROTTLE_SPEC_REDIS_URL=redis://localhost:6379 npx jest src/modules/auth/admin-login-throttle.service.spec.ts` — 13/13 passed; `npm run test:e2e` — 2/2 suites (29/29 passed, exit 0); sequential integration run (`support.api`, `worker.ios-bugs`, `modules.workforce`, `availability.api`, `workers.api`) — 5/5 suites (142/142 passed, exit 0); `docs/openapi.json` regenerated.
+- NOT verified: Full 76-suite `npm run test:integration` clean pass on a fresh seeded CI database without local `.env` overrides (prior full run on dirty `sevanest_test` with local `.env` had 62/76 pass and 14 fail: 4 contract/DTO regressions fixed & re-verified 5/5 above, plus 10 pre-existing dirty-DB/local-`.env` failures in `gap.closing`, `foundation`, `email.channel`, `notifications.api`, `module10`, `verification.api`, `verification.decisions`, `qa.journeys`, `qa.access`, `categories.api`); live Google Maps geocoding (`MAPS_PROVIDER=disabled`) and legal URLs (`LEGAL_*_URL` unset).
+
 ## 2026-11-30 CI Integration Test Unmasked Mobile & Interview Phone Assertion Alignment
 
 - Root cause:

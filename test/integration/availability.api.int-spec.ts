@@ -244,8 +244,11 @@ describe('Availability API (integration)', () => {
       const withProfile = await newWorker();
       expect((await as(withProfile).get(url)).body).toEqual({
         engagementPreference: null,
+        engagementPreferences: [],
+        arrangements: [],
         areas: [],
         timeWindows: [],
+        roleAvailabilities: [],
       });
     });
 

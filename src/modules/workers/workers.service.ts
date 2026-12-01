@@ -147,6 +147,18 @@ export class WorkersService {
     };
   }
 
+  /** Contract for Availability (BUG-IOS-WA-031): selected service category IDs of this worker. */
+  async getCategoryIds(workerId: string): Promise<string[]> {
+    const worker = await this.repository.findById(workerId);
+    return worker?.categoryIds ?? [];
+  }
+
+  /** Contract for Verification (BUG-IOS-WA-010): whether the worker offers the given category code (e.g. DRIVER). */
+  async hasCategoryCode(workerId: string, code: string): Promise<boolean> {
+    const codes = await this.repository.getCategoryCodes(workerId);
+    return codes.includes(code);
+  }
+
   /**
    * Contract for Verification (D-90): what activation needs besides the verification level. Read under the caller's transaction after
    * lockForVerification.
@@ -864,16 +876,51 @@ export class WorkersService {
         assertLanguageSupported(language, this.config.supportedLanguages, 'languages');
       }
     }
+    if (dto.skillExperiences) {
+      const seen = new Set<string>();
+      for (const entry of dto.skillExperiences) {
+        if (seen.has(entry.categoryId)) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [{ field: 'skillExperiences', messages: ['duplicate categoryId is not allowed'] }],
+          );
+        }
+        seen.add(entry.categoryId);
+      }
+    }
     const committed = await this.repository.transaction(async (tx) => {
       if (!(await this.repository.lock(workerId, tx))) {
         throw this.workerNotFound();
       }
+      const current = (await this.repository.findById(workerId, tx))!;
       if (ifMatch !== undefined) {
-        assertIfMatch(ifMatch, (await this.repository.findById(workerId, tx))!.updatedAt);
+        assertIfMatch(ifMatch, current.updatedAt);
+      }
+      if (dto.skillExperiences) {
+        const held = new Set(current.categoryIds);
+        const unselected = dto.skillExperiences.filter((e) => !held.has(e.categoryId));
+        if (unselected.length > 0) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [
+              {
+                field: 'skillExperiences',
+                messages: ['experience can only be set for selected categories'],
+              },
+            ],
+          );
+        }
       }
       await this.repository.updateScalars(workerId, scalarUpdate(dto), tx);
       if (dto.languages) {
         await this.repository.replaceLanguages(workerId, dto.languages, tx);
+      }
+      if (dto.skillExperiences) {
+        await this.repository.setSkillExperiences(workerId, dto.skillExperiences, tx);
       }
       await this.audit.record(
         {
@@ -925,19 +972,56 @@ export class WorkersService {
     dto: SetWorkerCategoriesDto,
     by: WorkerActor,
   ): Promise<WorkerProfileResponse> {
+    if (dto.skills) {
+      const seen = new Set<string>();
+      for (const s of dto.skills) {
+        if (seen.has(s.categoryId)) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [{ field: 'skills', messages: ['duplicate categoryId is not allowed'] }],
+          );
+        }
+        seen.add(s.categoryId);
+      }
+    }
+    const categoryIds = dto.categoryIds ?? dto.skills?.map((s) => s.categoryId) ?? [];
+    if (categoryIds.length === 0) {
+      throw new DomainException(
+        ErrorCode.VALIDATION_FAILED,
+        'Request validation failed',
+        HttpStatus.BAD_REQUEST,
+        [{ field: 'categoryIds', messages: ['at least one categoryId is required'] }],
+      );
+    }
+    if (dto.categoryIds && dto.skills) {
+      const allowed = new Set(dto.categoryIds);
+      if (dto.skills.some((s) => !allowed.has(s.categoryId))) {
+        throw new DomainException(
+          ErrorCode.VALIDATION_FAILED,
+          'Request validation failed',
+          HttpStatus.BAD_REQUEST,
+          [{ field: 'skills', messages: ['every skill categoryId must appear in categoryIds'] }],
+        );
+      }
+    }
     const updated = await this.repository.transaction(async (tx) => {
       if (!(await this.repository.lock(workerId, tx))) {
         throw this.workerNotFound();
       }
       const current = (await this.repository.findById(workerId, tx))!;
-      await this.categories.assertAssignable(dto.categoryIds, current.categoryIds);
-      const requested = new Set(dto.categoryIds);
+      await this.categories.assertAssignable(categoryIds, current.categoryIds);
+      const requested = new Set(categoryIds);
       const held = new Set(current.categoryIds);
-      const added = dto.categoryIds.filter((id) => !held.has(id));
+      const added = categoryIds.filter((id) => !held.has(id));
       const removed = current.categoryIds.filter((id) => !requested.has(id));
       await this.repository.removeSkills(workerId, removed, tx);
       await this.repository.addSkills(workerId, added, tx);
-      if (added.length > 0 || removed.length > 0) {
+      if (dto.skills && dto.skills.length > 0) {
+        await this.repository.setSkillExperiences(workerId, dto.skills, tx);
+      }
+      if (added.length > 0 || removed.length > 0 || (dto.skills && dto.skills.length > 0)) {
         await this.audit.record(
           {
             action: 'worker.categories_set',
@@ -963,7 +1047,10 @@ export class WorkersService {
     if (!worker.emergencyContact) own.push('emergencyContact');
     if (worker.categoryIds.length === 0) own.push('categories');
     if (worker.languages.length === 0) own.push('languages');
-    if (worker.experienceMonths === null) own.push('experience');
+    const hasPerSkillExperience =
+      (worker.skillExperiences?.length ?? 0) > 0 &&
+      worker.skillExperiences!.every((s) => s.experienceMonths !== null);
+    if (worker.experienceMonths === null && !hasPerSkillExperience) own.push('experience');
     if (this.config.profilePhotoRequired && !worker.hasProfilePhoto) own.push('profilePhoto');
     return [...own, ...(await this.registry.missingFor(worker.id))];
   }
@@ -983,10 +1070,14 @@ export class WorkersService {
       this.categoryRefs(worker.categoryIds),
       worker.onboardingStatus === 'DRAFT' ? this.missingForSubmission(worker) : Promise.resolve([]),
     ]);
+    const expByCat = new Map(
+      (worker.skillExperiences ?? []).map((s) => [s.categoryId, s.experienceMonths]),
+    );
     return {
       id: worker.id,
       name: worker.name,
       mobile: user?.mobile ?? '',
+      email: user?.email ?? null,
       dateOfBirth: worker.dateOfBirth,
       gender: worker.gender,
       onboardingStatus: worker.onboardingStatus,
@@ -1002,7 +1093,10 @@ export class WorkersService {
       hasProfilePhoto: worker.hasProfilePhoto,
       criminalDeclaration: worker.criminalDeclaration,
       categories: worker.categoryIds
-        .map((id) => categories.get(id))
+        .map((id): WorkerCategoryRef | undefined => {
+          const ref = categories.get(id);
+          return ref ? { ...ref, experienceMonths: expByCat.get(id) ?? null } : undefined;
+        })
         .filter((c): c is WorkerCategoryRef => c !== undefined),
       missingForSubmission: missing,
       createdAt: worker.createdAt,

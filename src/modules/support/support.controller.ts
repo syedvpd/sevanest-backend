@@ -59,8 +59,8 @@ export class SupportController {
   @Get('categories')
   @ApiModelResponse(SupportCategoryView, { isArray: true })
   @ApiOperation({ summary: 'The configured ticket categories that can be chosen' })
-  categories(): Promise<SupportCategoryView[]> {
-    return this.support.listCategories();
+  categories(@CurrentUser() user?: AuthenticatedUser): Promise<SupportCategoryView[]> {
+    return this.support.listCategories(user?.type);
   }
 
   @Idempotent()

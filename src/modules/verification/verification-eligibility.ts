@@ -57,14 +57,29 @@ export function verifiedWorkerCondition(workerIdColumn: string): Prisma.Sql {
     throw new Error('verifiedWorkerCondition expects a column reference');
   }
   const worker = Prisma.raw(workerIdColumn);
+  const isDriver = Prisma.sql`EXISTS (
+    SELECT 1 FROM worker_skills ws
+    JOIN service_categories sc ON sc.id = ws.category_id
+    WHERE ws.worker_id = ${worker} AND sc.code = 'DRIVER'
+  )`;
   return Prisma.sql`(
-    EXISTS (SELECT 1 FROM verification_requirements)
+    (EXISTS (SELECT 1 FROM verification_requirements) OR ${isDriver})
     AND NOT EXISTS (
       SELECT 1 FROM verification_requirements vr
       WHERE NOT EXISTS (
         SELECT 1 FROM worker_verification_checks vc
         WHERE vc.worker_id = ${worker}
           AND vc.check_type = vr.check_type
+          AND vc.status = 'APPROVED'
+          AND (vc.recheck_at IS NULL OR vc.recheck_at > ${INDIA_TODAY_SQL})
+      )
+    )
+    AND (
+      NOT ${isDriver}
+      OR EXISTS (
+        SELECT 1 FROM worker_verification_checks vc
+        WHERE vc.worker_id = ${worker}
+          AND vc.check_type = 'LICENSE'::"VerificationCheckType"
           AND vc.status = 'APPROVED'
           AND (vc.recheck_at IS NULL OR vc.recheck_at > ${INDIA_TODAY_SQL})
       )

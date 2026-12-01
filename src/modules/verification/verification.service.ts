@@ -1509,13 +1509,28 @@ export class VerificationService {
     });
   }
 
+  private async effectiveRequirementsForWorker(
+    workerId: string,
+    baseRequired: CheckType[],
+  ): Promise<CheckType[]> {
+    const isDriver =
+      typeof this.workers.hasCategoryCode === 'function'
+        ? await this.workers.hasCategoryCode(workerId, 'DRIVER')
+        : false;
+    if (isDriver && !baseRequired.includes('LICENSE')) {
+      return [...baseRequired, 'LICENSE'];
+    }
+    return baseRequired;
+  }
+
   private async workerView(workerId: string): Promise<WorkerVerificationResponse> {
     const today = indiaToday();
-    const [required, checks, ref] = await Promise.all([
+    const [baseRequired, checks, ref] = await Promise.all([
       this.repository.getRequirements(),
       this.repository.listChecks(workerId),
       this.workers.requireRefById(workerId),
     ]);
+    const required = await this.effectiveRequirementsForWorker(workerId, baseRequired);
     const documents = await this.repository.listDocuments(checks.map((c) => c.id));
     const level = this.levelOf(required, checks, today);
     return {
@@ -1535,11 +1550,12 @@ export class VerificationService {
 
   private async adminView(workerId: string): Promise<AdminWorkerVerificationResponse> {
     const today = indiaToday();
-    const [required, checks, ref] = await Promise.all([
+    const [baseRequired, checks, ref] = await Promise.all([
       this.repository.getRequirements(),
       this.repository.listChecks(workerId),
       this.workers.requireRefById(workerId),
     ]);
+    const required = await this.effectiveRequirementsForWorker(workerId, baseRequired);
     const [documents, events, notes] = await Promise.all([
       this.repository.listDocuments(checks.map((c) => c.id)),
       this.repository.listEvents(checks.map((c) => c.id)),

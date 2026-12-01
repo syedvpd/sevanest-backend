@@ -112,6 +112,23 @@ export class SafetyService {
   // --- reports ---------------------------------------------------------------------------------------------------
 
   async report(actor: SafetyActor, dto: CreateReportDto): Promise<ReportView> {
+    if (actor.kind === 'WORKER') {
+      const missing: Array<{ field: string; messages: string[] }> = [];
+      if (!dto.bookingId) {
+        missing.push({ field: 'bookingId', messages: ['bookingId is required'] });
+      }
+      if (!dto.note || dto.note.trim().length === 0) {
+        missing.push({ field: 'note', messages: ['note is required'] });
+      }
+      if (missing.length > 0) {
+        throw new DomainException(
+          'VALIDATION_FAILED',
+          'Request validation failed',
+          HttpStatus.BAD_REQUEST,
+          missing,
+        );
+      }
+    }
     const target = await this.resolveTarget(actor, dto);
     return this.prisma.$transaction(async (tx) => {
       const report = await tx.safetyReport.create({

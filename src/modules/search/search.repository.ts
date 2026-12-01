@@ -63,11 +63,14 @@ export class SearchRepository {
     const rows = await this.prisma.$queryRaw<Array<PageRow & { total: number }>>(Prisma.sql`
       SELECT wp.id, wp.user_id AS "userId", wp.name,
              wp.experience_months AS "experienceMonths",
-             wpref.engagement_preference::text AS "engagementPreference",
+             (SELECT wpref.engagement_preference::text
+              FROM worker_work_preferences wpref
+              WHERE wpref.worker_id = wp.id
+              ORDER BY wpref.updated_at ASC
+              LIMIT 1) AS "engagementPreference",
              (count(*) OVER ())::int AS total
       FROM worker_profiles wp
       JOIN users u ON u.id = wp.user_id
-      LEFT JOIN worker_work_preferences wpref ON wpref.worker_id = wp.id
       WHERE ${where}
       ORDER BY ${order === 'DISTANCE_ASC' && criteria.origin ? distanceOrder(criteria.origin) : ORDER_BY[order]}
       LIMIT ${take} OFFSET ${skip}`);
@@ -137,10 +140,13 @@ export class SearchRepository {
     const rows = await this.prisma.$queryRaw<PageRow[]>(Prisma.sql`
       SELECT wp.id, wp.user_id AS "userId", wp.name,
              wp.experience_months AS "experienceMonths",
-             wpref.engagement_preference::text AS "engagementPreference"
+             (SELECT wpref.engagement_preference::text
+              FROM worker_work_preferences wpref
+              WHERE wpref.worker_id = wp.id
+              ORDER BY wpref.updated_at ASC
+              LIMIT 1) AS "engagementPreference"
       FROM worker_profiles wp
       JOIN users u ON u.id = wp.user_id
-      LEFT JOIN worker_work_preferences wpref ON wpref.worker_id = wp.id
       WHERE wp.id = ANY(${ids}::uuid[])
         AND wp.onboarding_status = 'SUBMITTED'
         AND u.type = 'WORKER' AND u.status = 'ACTIVE'
@@ -338,8 +344,18 @@ export class SearchRepository {
       );
     }
     if (c.window) {
+      const engagementMatch = c.engagement
+        ? Prisma.sql`AND (tw.engagement_preference IS NULL OR tw.engagement_preference = ${c.engagement}::"EngagementPreference")`
+        : Prisma.empty;
       conditions.push(
-        Prisma.sql`EXISTS (SELECT 1 FROM worker_time_windows tw WHERE tw.worker_id = wp.id AND tw.start_minute <= ${c.window.fromMinute} AND tw.end_minute >= ${c.window.toMinute})`,
+        Prisma.sql`EXISTS (
+          SELECT 1 FROM worker_time_windows tw
+          WHERE tw.worker_id = wp.id
+            AND (tw.category_id IS NULL OR tw.category_id = ${c.categoryId}::uuid)
+            ${engagementMatch}
+            AND tw.start_minute <= ${c.window.fromMinute}
+            AND tw.end_minute >= ${c.window.toMinute}
+        )`,
       );
     }
     if (c.window && !c.skipBusy) {
@@ -402,7 +418,7 @@ export class SearchRepository {
       ),
       this.prisma.$queryRaw<Array<{ workerId: string; startMinute: number; endMinute: number }>>(
         Prisma.sql`
-        SELECT worker_id AS "workerId", start_minute AS "startMinute", end_minute AS "endMinute"
+        SELECT DISTINCT worker_id AS "workerId", start_minute AS "startMinute", end_minute AS "endMinute"
         FROM worker_time_windows WHERE worker_id = ANY(${ids}::uuid[])
         ORDER BY start_minute`,
       ),

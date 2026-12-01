@@ -522,10 +522,14 @@ describe('Workforce journey and contract (integration)', () => {
         'name',
         'preferredLanguage',
         'previousEmployer',
+        'skillExperiences',
       ]);
       expect(props('UpdateAvailabilityDto')).toEqual([
         'areaIds',
+        'arrangements',
         'engagementPreference',
+        'engagementPreferences',
+        'roleAvailabilities',
         'timeWindows',
       ]);
       expect(props('UpdateServiceCategoryDto')).toEqual(['description', 'isEnabled', 'name']);
@@ -537,7 +541,7 @@ describe('Workforce journey and contract (integration)', () => {
         'name',
         'radiusMeters',
       ]);
-      expect(props('SetWorkerCategoriesDto')).toEqual(['categoryIds']);
+      expect(props('SetWorkerCategoriesDto')).toEqual(['categoryIds', 'skills']);
       expect(props('RequestDocumentUploadDto')).toEqual(['contentType', 'sizeBytes']);
       expect(props('ApproveCheckDto')).toEqual(['recheckAt', 'remarks']);
       expect(props('RemarksDto')).toEqual(['remarks']);

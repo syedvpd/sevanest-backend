@@ -118,6 +118,7 @@ describe('Workers API (integration)', () => {
           'createdAt',
           'criminalDeclaration',
           'dateOfBirth',
+          'email',
           'emergencyContact',
           'experienceMonths',
           'expectedSalary',

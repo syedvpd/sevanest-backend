@@ -30,10 +30,26 @@ const AREA_SELECT = {
   updatedAt: true,
 } satisfies Prisma.ServiceAreaSelect;
 
+export interface WorkArrangementRecord {
+  engagementPreference: EngagementPreference;
+  expectedSalary: number | null;
+  availableDays: string[];
+  shiftPreference: string | null;
+  windows: TimeWindowMinutes[];
+}
+
+export interface RoleAvailabilityRecord {
+  categoryId: string;
+  windows: TimeWindowMinutes[];
+}
+
 export interface WorkerAvailabilityRecord {
   engagementPreference: EngagementPreference | null;
+  engagementPreferences: EngagementPreference[];
+  arrangements: WorkArrangementRecord[];
   areas: AreaRecord[];
   windows: TimeWindowMinutes[];
+  roleAvailabilities: RoleAvailabilityRecord[];
 }
 
 /** The only place that reads or writes `service_areas`, `worker_work_preferences`, `worker_preferred_areas`, `worker_time_windows`. */
@@ -166,10 +182,16 @@ export class AvailabilityRepository {
   }
 
   async get(workerId: string, db: Db = this.prisma): Promise<WorkerAvailabilityRecord> {
-    const [preference, areaRows, windowRows] = await Promise.all([
-      db.workerWorkPreference.findUnique({
+    const [preferences, areaRows, windowRows] = await Promise.all([
+      db.workerWorkPreference.findMany({
         where: { workerId },
-        select: { engagementPreference: true },
+        select: {
+          engagementPreference: true,
+          expectedSalary: true,
+          availableDays: true,
+          shiftPreference: true,
+        },
+        orderBy: { updatedAt: 'asc' },
       }),
       db.workerPreferredArea.findMany({
         where: { workerId },
@@ -178,33 +200,74 @@ export class AvailabilityRepository {
       }),
       db.workerTimeWindow.findMany({
         where: { workerId },
-        select: { startMinute: true, endMinute: true },
+        select: {
+          categoryId: true,
+          engagementPreference: true,
+          startMinute: true,
+          endMinute: true,
+        },
         orderBy: { startMinute: 'asc' },
       }),
     ]);
+
+    const generalWindows: TimeWindowMinutes[] = [];
+    const byArrangement = new Map<EngagementPreference, TimeWindowMinutes[]>();
+    const byRole = new Map<string, TimeWindowMinutes[]>();
+
+    for (const w of windowRows) {
+      const slot = { startMinute: w.startMinute, endMinute: w.endMinute };
+      if (w.categoryId) {
+        byRole.set(w.categoryId, [...(byRole.get(w.categoryId) ?? []), slot]);
+      } else if (w.engagementPreference) {
+        byArrangement.set(w.engagementPreference, [
+          ...(byArrangement.get(w.engagementPreference) ?? []),
+          slot,
+        ]);
+      } else {
+        generalWindows.push(slot);
+      }
+    }
+
+    const engagementPreferences = preferences.map((p) => p.engagementPreference);
     return {
-      engagementPreference: preference?.engagementPreference ?? null,
+      engagementPreference: engagementPreferences[0] ?? null,
+      engagementPreferences,
+      arrangements: preferences.map((p) => ({
+        engagementPreference: p.engagementPreference,
+        expectedSalary: p.expectedSalary === null ? null : Number(p.expectedSalary),
+        availableDays: p.availableDays,
+        shiftPreference: p.shiftPreference,
+        windows: byArrangement.get(p.engagementPreference) ?? [],
+      })),
       areas: areaRows.map((row) => row.area),
-      windows: windowRows,
+      windows: generalWindows,
+      roleAvailabilities: [...byRole.entries()].map(([categoryId, windows]) => ({
+        categoryId,
+        windows,
+      })),
     };
   }
 
   /** What is configured, without loading it (submission check). */
   async summary(workerId: string): Promise<{
     engagementPreference: EngagementPreference | null;
+    engagementPreferences: EngagementPreference[];
     areaCount: number;
     windowCount: number;
   }> {
-    const [preference, areaCount, windowCount] = await Promise.all([
-      this.prisma.workerWorkPreference.findUnique({
+    const [preferences, areaCount, windowCount] = await Promise.all([
+      this.prisma.workerWorkPreference.findMany({
         where: { workerId },
         select: { engagementPreference: true },
+        orderBy: { updatedAt: 'asc' },
       }),
       this.prisma.workerPreferredArea.count({ where: { workerId } }),
       this.prisma.workerTimeWindow.count({ where: { workerId } }),
     ]);
+    const engagementPreferences = preferences.map((p) => p.engagementPreference);
     return {
-      engagementPreference: preference?.engagementPreference ?? null,
+      engagementPreference: engagementPreferences[0] ?? null,
+      engagementPreferences,
       areaCount,
       windowCount,
     };
@@ -215,23 +278,77 @@ export class AvailabilityRepository {
     engagementPreference: EngagementPreference,
     tx: Prisma.TransactionClient,
   ): Promise<void> {
+    await this.setPreferences(workerId, [engagementPreference], tx);
+  }
+
+  async setPreferences(
+    workerId: string,
+    engagementPreferences: EngagementPreference[],
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.workerWorkPreference.deleteMany({
+      where: { workerId, engagementPreference: { notIn: engagementPreferences } },
+    });
+    await tx.workerTimeWindow.deleteMany({
+      where: {
+        workerId,
+        engagementPreference: { not: null, notIn: engagementPreferences },
+      },
+    });
+    for (const engagementPreference of engagementPreferences) {
+      await tx.workerWorkPreference.upsert({
+        where: { workerId_engagementPreference: { workerId, engagementPreference } },
+        create: { workerId, engagementPreference },
+        update: {},
+        select: { workerId: true },
+      });
+    }
+  }
+
+  async upsertArrangement(
+    workerId: string,
+    data: {
+      engagementPreference: EngagementPreference;
+      expectedSalary?: number | null;
+      availableDays?: string[];
+      shiftPreference?: string | null;
+    },
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    const update: Prisma.WorkerWorkPreferenceUpdateInput = {};
+    if (data.expectedSalary !== undefined) update.expectedSalary = data.expectedSalary;
+    if (data.availableDays !== undefined) update.availableDays = data.availableDays;
+    if (data.shiftPreference !== undefined) update.shiftPreference = data.shiftPreference;
+
     await tx.workerWorkPreference.upsert({
-      where: { workerId },
-      create: { workerId, engagementPreference },
-      update: { engagementPreference },
+      where: {
+        workerId_engagementPreference: {
+          workerId,
+          engagementPreference: data.engagementPreference,
+        },
+      },
+      create: {
+        workerId,
+        engagementPreference: data.engagementPreference,
+        expectedSalary: data.expectedSalary ?? null,
+        availableDays: data.availableDays ?? [],
+        shiftPreference: data.shiftPreference ?? null,
+      },
+      update,
       select: { workerId: true },
     });
   }
 
-  async currentPreference(
+  async currentPreferences(
     workerId: string,
     tx: Prisma.TransactionClient,
-  ): Promise<EngagementPreference | null> {
-    const row = await tx.workerWorkPreference.findUnique({
+  ): Promise<EngagementPreference[]> {
+    const rows = await tx.workerWorkPreference.findMany({
       where: { workerId },
       select: { engagementPreference: true },
+      orderBy: { updatedAt: 'asc' },
     });
-    return row?.engagementPreference ?? null;
+    return rows.map((r) => r.engagementPreference);
   }
 
   async preferredAreaIds(workerId: string, tx: Prisma.TransactionClient): Promise<string[]> {
@@ -266,7 +383,7 @@ export class AvailabilityRepository {
     tx: Prisma.TransactionClient,
   ): Promise<TimeWindowMinutes[]> {
     return tx.workerTimeWindow.findMany({
-      where: { workerId },
+      where: { workerId, categoryId: null, engagementPreference: null },
       select: { startMinute: true, endMinute: true },
       orderBy: { startMinute: 'asc' },
     });
@@ -277,9 +394,63 @@ export class AvailabilityRepository {
     windows: TimeWindowMinutes[],
     tx: Prisma.TransactionClient,
   ): Promise<void> {
-    await tx.workerTimeWindow.deleteMany({ where: { workerId } });
-    await tx.workerTimeWindow.createMany({
-      data: windows.map((w) => ({ workerId, startMinute: w.startMinute, endMinute: w.endMinute })),
+    await tx.workerTimeWindow.deleteMany({
+      where: { workerId, categoryId: null, engagementPreference: null },
     });
+    if (windows.length > 0) {
+      await tx.workerTimeWindow.createMany({
+        data: windows.map((w) => ({
+          workerId,
+          categoryId: null,
+          engagementPreference: null,
+          startMinute: w.startMinute,
+          endMinute: w.endMinute,
+        })),
+      });
+    }
+  }
+
+  async replaceArrangementWindows(
+    workerId: string,
+    engagementPreference: EngagementPreference,
+    windows: TimeWindowMinutes[],
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.workerTimeWindow.deleteMany({
+      where: { workerId, categoryId: null, engagementPreference },
+    });
+    if (windows.length > 0) {
+      await tx.workerTimeWindow.createMany({
+        data: windows.map((w) => ({
+          workerId,
+          categoryId: null,
+          engagementPreference,
+          startMinute: w.startMinute,
+          endMinute: w.endMinute,
+        })),
+      });
+    }
+  }
+
+  async replaceRoleWindows(
+    workerId: string,
+    categoryId: string,
+    windows: TimeWindowMinutes[],
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.workerTimeWindow.deleteMany({
+      where: { workerId, categoryId, engagementPreference: null },
+    });
+    if (windows.length > 0) {
+      await tx.workerTimeWindow.createMany({
+        data: windows.map((w) => ({
+          workerId,
+          categoryId,
+          engagementPreference: null,
+          startMinute: w.startMinute,
+          endMinute: w.endMinute,
+        })),
+      });
+    }
   }
 }

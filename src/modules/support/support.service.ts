@@ -81,9 +81,11 @@ export class SupportService {
 
   // --- categories --------------------------------------------------------------------------------------------
 
-  async listCategories(): Promise<SupportCategoryView[]> {
+  async listCategories(userType?: 'CUSTOMER' | 'WORKER' | 'ADMIN'): Promise<SupportCategoryView[]> {
     const categories = await this.repository.listCategories(true);
-    return categories.map((c) => this.categoryView(c));
+    const visible =
+      userType === 'WORKER' ? categories.filter((c) => c.code !== 'WORKER_CONDUCT') : categories;
+    return visible.map((c) => this.categoryView(c));
   }
 
   async adminListCategories(): Promise<AdminSupportCategoryView[]> {

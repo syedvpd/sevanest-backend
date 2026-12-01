@@ -21,6 +21,17 @@ export type AvailabilityActor =
 function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityResponse {
   return {
     engagementPreference: record.engagementPreference,
+    engagementPreferences: record.engagementPreferences,
+    arrangements: record.arrangements.map((a) => ({
+      engagementPreference: a.engagementPreference,
+      expectedSalary: a.expectedSalary,
+      availableDays: a.availableDays,
+      shiftPreference: a.shiftPreference,
+      timeWindows: a.windows.map((w) => ({
+        start: toText(w.startMinute),
+        end: toText(w.endMinute),
+      })),
+    })),
     areas: record.areas.map((a) => ({
       id: a.id,
       name: a.name,
@@ -30,6 +41,13 @@ function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityRespons
     timeWindows: record.windows.map((w) => ({
       start: toText(w.startMinute),
       end: toText(w.endMinute),
+    })),
+    roleAvailabilities: record.roleAvailabilities.map((r) => ({
+      categoryId: r.categoryId,
+      timeWindows: r.windows.map((w) => ({
+        start: toText(w.startMinute),
+        end: toText(w.endMinute),
+      })),
     })),
   };
 }
@@ -58,9 +76,11 @@ export class AvailabilityService implements OnModuleInit {
         const summary = await this.repository.summary(workerId);
         const missing: string[] = [];
         if (summary.areaCount === 0) missing.push('areas');
-        const workType = summary.engagementPreference;
-        if (!workType) missing.push('engagementPreference');
-        if (summary.windowCount === 0 && requiresTimeWindowsForSubmission(workType)) {
+        if (summary.engagementPreferences.length === 0) missing.push('engagementPreference');
+        if (
+          summary.windowCount === 0 &&
+          requiresTimeWindowsForSubmission(summary.engagementPreferences)
+        ) {
           missing.push('timeWindows');
         }
         return missing;
@@ -111,17 +131,130 @@ export class AvailabilityService implements OnModuleInit {
     }
     // Pure validation first: nothing touches the database for an invalid or overlapping set of windows.
     const windows = dto.timeWindows ? normaliseTimeWindows(dto.timeWindows) : undefined;
+    if (dto.engagementPreference !== undefined && dto.engagementPreferences !== undefined) {
+      throw new DomainException(
+        ErrorCode.VALIDATION_FAILED,
+        'Request validation failed',
+        HttpStatus.BAD_REQUEST,
+        [
+          {
+            field: 'engagementPreferences',
+            messages: ['send either engagementPreference or engagementPreferences, not both'],
+          },
+        ],
+      );
+    }
+
+    const arrangementWindows = new Map<string, ReturnType<typeof normaliseTimeWindows>>();
+    if (dto.arrangements) {
+      const seen = new Set<string>();
+      const allowedSet = dto.engagementPreferences ? new Set(dto.engagementPreferences) : null;
+      for (const arr of dto.arrangements) {
+        if (seen.has(arr.engagementPreference)) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [
+              {
+                field: 'arrangements',
+                messages: ['duplicate engagementPreference is not allowed'],
+              },
+            ],
+          );
+        }
+        seen.add(arr.engagementPreference);
+        if (allowedSet && !allowedSet.has(arr.engagementPreference)) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [
+              {
+                field: 'arrangements',
+                messages: [
+                  `${arr.engagementPreference} is not in the selected engagementPreferences`,
+                ],
+              },
+            ],
+          );
+        }
+        if (arr.timeWindows !== undefined) {
+          arrangementWindows.set(arr.engagementPreference, normaliseTimeWindows(arr.timeWindows));
+        }
+      }
+    }
+
+    const roleWindows = new Map<string, ReturnType<typeof normaliseTimeWindows>>();
+    if (dto.roleAvailabilities) {
+      const seenRoles = new Set<string>();
+      const heldCategories = new Set(await this.workers.getCategoryIds(workerId));
+      for (const role of dto.roleAvailabilities) {
+        if (seenRoles.has(role.categoryId)) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [{ field: 'roleAvailabilities', messages: ['duplicate categoryId is not allowed'] }],
+          );
+        }
+        seenRoles.add(role.categoryId);
+        if (!heldCategories.has(role.categoryId)) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [
+              {
+                field: 'roleAvailabilities',
+                messages: ['availability can only be set for selected working roles'],
+              },
+            ],
+          );
+        }
+        roleWindows.set(role.categoryId, normaliseTimeWindows(role.timeWindows));
+      }
+    }
 
     return this.repository.transaction(async (tx) => {
       await this.repository.lockWorker(workerId, tx);
 
       const metadata: Record<string, unknown> = { changedParts: parts };
-      if (dto.engagementPreference !== undefined) {
+      if (dto.engagementPreferences !== undefined) {
+        metadata.engagementPreferences = {
+          from: await this.repository.currentPreferences(workerId, tx),
+          to: dto.engagementPreferences,
+        };
+        await this.repository.setPreferences(workerId, dto.engagementPreferences, tx);
+      } else if (dto.engagementPreference !== undefined) {
         metadata.engagementPreference = {
-          from: await this.repository.currentPreference(workerId, tx),
+          from: (await this.repository.currentPreferences(workerId, tx))[0] ?? null,
           to: dto.engagementPreference,
         };
         await this.repository.setPreference(workerId, dto.engagementPreference, tx);
+      }
+      if (dto.arrangements) {
+        for (const arr of dto.arrangements) {
+          await this.repository.upsertArrangement(
+            workerId,
+            {
+              engagementPreference: arr.engagementPreference,
+              expectedSalary: arr.expectedSalary,
+              availableDays: arr.availableDays,
+              shiftPreference: arr.shiftPreference,
+            },
+            tx,
+          );
+          const arrWin = arrangementWindows.get(arr.engagementPreference);
+          if (arrWin !== undefined) {
+            await this.repository.replaceArrangementWindows(
+              workerId,
+              arr.engagementPreference,
+              arrWin,
+              tx,
+            );
+          }
+        }
       }
       if (dto.areaIds) {
         const current = await this.repository.preferredAreaIds(workerId, tx);
@@ -138,6 +271,16 @@ export class AvailabilityService implements OnModuleInit {
         const before = await this.repository.currentWindows(workerId, tx);
         await this.repository.replaceWindows(workerId, windows, tx);
         metadata.timeWindows = { before: before.length, after: windows.length };
+      }
+      if (dto.roleAvailabilities) {
+        for (const role of dto.roleAvailabilities) {
+          await this.repository.replaceRoleWindows(
+            workerId,
+            role.categoryId,
+            roleWindows.get(role.categoryId) ?? [],
+            tx,
+          );
+        }
       }
       await this.audit.record(
         {

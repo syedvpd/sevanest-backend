@@ -11,6 +11,7 @@ import {
   IsInt,
   IsLatitude,
   IsLongitude,
+  IsNumber,
   Max,
   Min,
   IsOptional,
@@ -30,6 +31,12 @@ const toBoolean = ({ value }: { value: unknown }): unknown =>
 
 // The shared vocabulary (one list for categories, availability, search and booking).
 const ENGAGEMENT = ENGAGEMENTS;
+
+export const DAYS_OF_WEEK = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
+export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
+
+export const SHIFT_PREFERENCES = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT', 'FLEXIBLE'] as const;
+export type ShiftPreference = (typeof SHIFT_PREFERENCES)[number];
 
 /** Sizes below are TECHNICAL bounds (the specs set no limits), not product rules. */
 export class TimeWindowDto {
@@ -81,6 +88,108 @@ export class UpdateAvailabilityDto {
   @ValidateNested({ each: true })
   @Type(() => TimeWindowDto)
   timeWindows?: TimeWindowDto[];
+
+  @ApiPropertyOptional({
+    enum: ENGAGEMENT,
+    isArray: true,
+    description: 'Multiple selected work arrangements (BUG-IOS-WA-008). Replaces the selected set.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(ENGAGEMENT.length)
+  @ArrayUnique()
+  @IsIn(ENGAGEMENT, { each: true })
+  engagementPreferences?: (typeof ENGAGEMENT)[number][];
+
+  @ApiPropertyOptional({
+    type: () => [WorkArrangementDto],
+    description:
+      'Arrangement-specific pay, days, shift and time windows (BUG-IOS-WA-009). Upserts each named arrangement without overwriting others.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(ENGAGEMENT.length)
+  @ValidateNested({ each: true })
+  @Type(() => WorkArrangementDto)
+  arrangements?: WorkArrangementDto[];
+
+  @ApiPropertyOptional({
+    type: () => [RoleAvailabilityDto],
+    description:
+      'Role-specific custom availability time windows (BUG-IOS-WA-031). Updates each named role without overwriting other roles.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => RoleAvailabilityDto)
+  roleAvailabilities?: RoleAvailabilityDto[];
+}
+
+export class WorkArrangementDto {
+  @ApiProperty({ enum: ENGAGEMENT })
+  @IsIn(ENGAGEMENT)
+  engagementPreference!: (typeof ENGAGEMENT)[number];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Expected pay in rupees for this arrangement.',
+  })
+  @IsOptional()
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(9999999999)
+  expectedSalary?: number | null;
+
+  @ApiPropertyOptional({
+    enum: DAYS_OF_WEEK,
+    isArray: true,
+    description: 'Applicable days (not required for LIVE_IN).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(7)
+  @ArrayUnique()
+  @IsIn(DAYS_OF_WEEK, { each: true })
+  availableDays?: DayOfWeek[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    enum: SHIFT_PREFERENCES,
+    type: String,
+    description: 'Preferred shift (not required for LIVE_IN).',
+  })
+  @IsOptional()
+  @IsIn(SHIFT_PREFERENCES)
+  shiftPreference?: ShiftPreference | null;
+
+  @ApiPropertyOptional({
+    type: [TimeWindowDto],
+    description: 'Time windows specific to this arrangement.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(24)
+  @ValidateNested({ each: true })
+  @Type(() => TimeWindowDto)
+  timeWindows?: TimeWindowDto[];
+}
+
+export class RoleAvailabilityDto {
+  @ApiProperty({ description: 'Selected service category ID (must belong to the worker).' })
+  @IsUUID()
+  categoryId!: string;
+
+  @ApiProperty({ type: [TimeWindowDto], description: 'Custom time windows for this working role.' })
+  @IsArray()
+  @ArrayMaxSize(24)
+  @ValidateNested({ each: true })
+  @Type(() => TimeWindowDto)
+  timeWindows!: TimeWindowDto[];
 }
 
 export class CreateServiceAreaDto {
@@ -246,9 +355,26 @@ export class WorkerAreaRef extends ServiceAreaResponse {
 
 export class TimeWindowResponse extends TimeWindowDto {}
 
+export class WorkArrangementView {
+  @ApiProperty({ enum: ENGAGEMENT }) engagementPreference!: string;
+  @ApiProperty({ nullable: true, type: Number }) expectedSalary!: number | null;
+  @ApiProperty({ enum: DAYS_OF_WEEK, isArray: true }) availableDays!: string[];
+  @ApiProperty({ nullable: true, enum: SHIFT_PREFERENCES, type: String })
+  shiftPreference!: string | null;
+  @ApiProperty({ type: [TimeWindowResponse] }) timeWindows!: TimeWindowResponse[];
+}
+
+export class RoleAvailabilityView {
+  @ApiProperty() categoryId!: string;
+  @ApiProperty({ type: [TimeWindowResponse] }) timeWindows!: TimeWindowResponse[];
+}
+
 export class WorkerAvailabilityResponse {
   @ApiProperty({ enum: ENGAGEMENT, nullable: true }) engagementPreference!: string | null;
+  @ApiProperty({ enum: ENGAGEMENT, isArray: true }) engagementPreferences!: string[];
+  @ApiProperty({ type: [WorkArrangementView] }) arrangements!: WorkArrangementView[];
   @ApiProperty({ type: [WorkerAreaRef] }) areas!: WorkerAreaRef[];
   @ApiProperty({ type: [TimeWindowResponse], description: 'Sorted by start.' })
   timeWindows!: TimeWindowResponse[];
+  @ApiProperty({ type: [RoleAvailabilityView] }) roleAvailabilities!: RoleAvailabilityView[];
 }

@@ -5,6 +5,11 @@ import { PageQueryDto } from '../../../common/pagination/pagination';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
+const trimOptional = ({ value }: { value: unknown }): unknown => {
+  if (typeof value !== 'string') return value;
+  const t = value.trim();
+  return t.length === 0 ? undefined : t;
+};
 const toBool = ({ value }: { value: unknown }): unknown =>
   value === 'true' ? true : value === 'false' ? false : value;
 
@@ -65,6 +70,7 @@ export class CreateTicketDto {
     description: 'A booking I am a party to (as the customer or as the booking worker).',
   })
   @IsOptional()
+  @Transform(trimOptional)
   @IsUUID()
   bookingId?: string;
 }

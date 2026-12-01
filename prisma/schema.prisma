@@ -311,6 +311,8 @@ model ServiceCategory {
 
   workerSkills WorkerSkill[]
 
+  workerTimeWindows WorkerTimeWindow[]
+
   bookings Booking[]
 
   engagements CategoryEngagement[]
@@ -440,7 +442,7 @@ model WorkerProfile {
   languages          WorkerLanguage[]
   preferredAreas     WorkerPreferredArea[]
   timeWindows        WorkerTimeWindow[]
-  workPreference     WorkerWorkPreference?
+  workPreferences    WorkerWorkPreference[]
   verificationChecks WorkerVerificationCheck[]
   bookings           Booking[]
   attendance         AttendanceRecord[]
@@ -475,11 +477,12 @@ model WorkerReference {
   @@map("worker_references")
 }
 
-/// Roles the worker offers (FR-WP-001). The reverse index serves "workers for category X".
+/// Roles the worker offers (FR-WP-001) and optional per-role experience (BUG-IOS-WA-007). The reverse index serves "workers for category X".
 model WorkerSkill {
-  workerId   String   @map("worker_id") @db.Uuid
-  categoryId String   @map("category_id") @db.Uuid
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  workerId         String   @map("worker_id") @db.Uuid
+  categoryId       String   @map("category_id") @db.Uuid
+  experienceMonths Int?     @map("experience_months")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   worker   WorkerProfile   @relation(fields: [workerId], references: [id], onDelete: Cascade)
   category ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -504,13 +507,19 @@ model WorkerLanguage {
 // Availability (FR-WP-003/005/006): engagement preference, preferred service areas, time-of-day windows.
 // ---------------------------------------------------------------------------------------------------------------
 
+/// Work arrangements and arrangement-specific pay/preferences (BUG-IOS-WA-008, BUG-IOS-WA-009).
 model WorkerWorkPreference {
-  workerId             String               @id @map("worker_id") @db.Uuid
+  workerId             String               @map("worker_id") @db.Uuid
   engagementPreference EngagementPreference @map("engagement_preference")
+  expectedSalary       Decimal?             @map("expected_salary") @db.Decimal(12, 2)
+  availableDays        String[]             @default([]) @map("available_days")
+  shiftPreference      String?              @map("shift_preference")
   updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
 
+  @@id([workerId, engagementPreference])
+  @@index([workerId])
   @@map("worker_work_preferences")
 }
 
@@ -528,17 +537,23 @@ model WorkerPreferredArea {
   @@map("worker_preferred_areas")
 }
 
-/// Available timings (FR-WP-005): daily time-of-day windows in minutes after local midnight (India, one timezone), as
-/// [start, end). The specs mention no weekdays, so none are modelled (open decision). The migration adds CHECKs
-/// (0 <= start < end <= 1440) and a GiST exclusion constraint that forbids overlapping windows for one worker.
+/// Available timings (FR-WP-005, BUG-IOS-WA-009, BUG-IOS-WA-031): daily time-of-day windows in minutes after local midnight
+/// (India, one timezone), as [start, end). Optional categoryId scopes to a selected working role; optional engagementPreference
+/// scopes to a work arrangement; null = general availability. The migration scopes the GiST no-overlap constraint per
+/// (worker_id, category_id, engagement_preference).
 model WorkerTimeWindow {
-  id          String @id @default(uuid(7)) @db.Uuid
-  workerId    String @map("worker_id") @db.Uuid
-  startMinute Int    @map("start_minute") @db.SmallInt
-  endMinute   Int    @map("end_minute") @db.SmallInt
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  workerId             String                @map("worker_id") @db.Uuid
+  categoryId           String?               @map("category_id") @db.Uuid
+  engagementPreference EngagementPreference? @map("engagement_preference")
+  startMinute          Int                   @map("start_minute") @db.SmallInt
+  endMinute            Int                   @map("end_minute") @db.SmallInt
 
-  worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  worker   WorkerProfile    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  category ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
+  @@index([workerId, categoryId])
+  @@index([workerId, engagementPreference])
   @@map("worker_time_windows")
 }
 
