@@ -38,7 +38,7 @@ describe('Module boundaries (static)', () => {
       availability: ['users', 'workers'],
       verification: ['users', 'workers', 'alerts'],
       search: ['service-categories', 'availability', 'verification', 'worker-photo'],
-      'worker-photo': ['workers'],
+      'worker-photo': ['workers', 'users'],
       // The customer's own photo reuses the worker-photo checks (types, renditions, error codes); it touches no other business module.
       'customer-photo': ['worker-photo'],
       shortlist: ['search'],
@@ -80,7 +80,6 @@ describe('Module boundaries (static)', () => {
       // History composes Booking (finished bookings) and Payment (money held) for the customer History screen; nothing depends on it.
       history: ['booking', 'payment', 'users'],
       'admin-profile': ['users'],
-      'worker-photo': ['workers', 'users'],
       // Existing modules gained leaf dependencies.
     };
     allowed.booking = [
