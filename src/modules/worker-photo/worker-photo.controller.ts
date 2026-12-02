@@ -10,9 +10,10 @@ import {
 } from '@nestjs/common';
 import { ApiModelResponse } from '../../common/swagger/api-responses';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentUser } from '../../common/decorators/auth.decorators';
+import { CurrentUser, Permissions } from '../../common/decorators/auth.decorators';
 import type { AuthenticatedUser } from '../../common/decorators/auth.decorators';
 import { RequireUserType } from '../../common/decorators/user-type.decorator';
+import { PermissionCode } from '../users/rbac.constants';
 import { PhotoLink, PhotoUploadResponse, RequestPhotoUploadDto } from './dto/worker-photo.dto';
 import { WorkerPhotoService } from './worker-photo.service';
 import {
@@ -64,5 +65,29 @@ export class WorkerPhotoController {
   @ApiOperation({ summary: 'A short-lived link to my current photo (404 when none)' })
   mine(@CurrentUser() user: AuthenticatedUser): Promise<PhotoLink> {
     return this.photos.getMine(user.userId);
+  }
+}
+
+/** Admin view of a worker's confirmed profile photo for verification dossier. */
+@ApiTags('Admin - Workers')
+@ApiBearerAuth()
+@RequireUserType('ADMIN')
+@Permissions(PermissionCode.WORKER_VIEW)
+@Controller({ path: 'admin/workers', version: '1' })
+export class AdminWorkerPhotoController {
+  constructor(private readonly photos: WorkerPhotoService) {}
+
+  @Get(':workerId/photo')
+  @ApiModelResponse(PhotoLink)
+  @ApiOperation({
+    summary: "Get a worker's confirmed profile photo (short-lived signed links)",
+    description:
+      'Returns short-lived signed links (`url`, `largeUrl`, `expiresAt`, `cacheKey`) for the worker current confirmed photo. 404 when the worker or photo does not exist.',
+  })
+  getWorkerPhoto(
+    @Param('workerId', ParseUUIDPipe) workerId: string,
+    @CurrentUser() admin: AuthenticatedUser,
+  ): Promise<PhotoLink> {
+    return this.photos.getForWorker(workerId, admin.userId);
   }
 }

@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { MalwareModule } from '../../integrations/malware/malware.module';
 import { StorageModule } from '../../integrations/storage/storage.module';
 import { WorkersModule } from '../workers/workers.module';
-import { WorkerPhotoController } from './worker-photo.controller';
+import { AdminWorkerPhotoController, WorkerPhotoController } from './worker-photo.controller';
 import { WorkerPhotoRepository } from './worker-photo.repository';
 import { WorkerPhotoService } from './worker-photo.service';
 import { WorkerPhotoEraser } from './worker-photo-eraser';
@@ -14,7 +14,7 @@ import { WorkerPhotoEraser } from './worker-photo-eraser';
  */
 @Module({
   imports: [WorkersModule, StorageModule, MalwareModule],
-  controllers: [WorkerPhotoController],
+  controllers: [WorkerPhotoController, AdminWorkerPhotoController],
   providers: [WorkerPhotoEraser, WorkerPhotoRepository, WorkerPhotoService],
   exports: [WorkerPhotoService],
 })

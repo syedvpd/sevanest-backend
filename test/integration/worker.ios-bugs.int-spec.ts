@@ -1,7 +1,15 @@
 import '../support/env-api-integration';
-import { ApiApp, createApiApp, loginAdmin, loginWithOtp, unique } from '../support/api-app';
+import {
+  ApiApp,
+  createApiApp,
+  loginAdmin,
+  loginAdminWithPermissions,
+  loginWithOtp,
+  unique,
+} from '../support/api-app';
 import { as, categoryId, createArea, onboardWorker, setRequiredChecks } from '../support/workforce';
 import { makeBooking } from '../support/bookings';
+import { SAMPLE_PNG } from '../support/images';
 
 describe('Worker iOS App Bugs 001-031 (integration)', () => {
   let api: ApiApp;
@@ -270,5 +278,50 @@ describe('Worker iOS App Bugs 001-031 (integration)', () => {
         where: { blockerUserId: workerOther.userId, blockedUserId: customer.userId },
       }),
     ).toBe(1);
+  });
+
+  it('Admin Worker Photo: GET /api/v1/admin/workers/:workerId/photo enforces RBAC, 404s, and returns signed links', async () => {
+    const worker = await onboardWorker(api, { areaIds: [area.id], categoryCodes: ['COOK'] });
+    const verifExec = await loginAdminWithPermissions(api, ['worker.view', 'verification.review']);
+    const supportExec = await loginAdminWithPermissions(api, ['support.view']);
+
+    // 404 before photo uploaded
+    await as(api, admin).get(`/api/v1/admin/workers/${worker.workerId}/photo`).expect(404);
+    await as(api, verifExec)
+      .get('/api/v1/admin/workers/00000000-0000-7000-8000-000000000000/photo')
+      .expect(404);
+
+    // Upload and confirm photo as worker
+    const reqUpload = await as(api, worker)
+      .post('/api/v1/workers/me/photo', {
+        contentType: 'image/png',
+        sizeBytes: SAMPLE_PNG.length,
+      })
+      .expect(201);
+    const originalKey = api.storage.issuedUploads.at(-1)!.objectKey;
+    api.storage.simulateUpload(originalKey, SAMPLE_PNG.length, SAMPLE_PNG);
+    await as(api, worker)
+      .post(`/api/v1/workers/me/photo/${reqUpload.body.photoId}/confirm`)
+      .expect(200);
+
+    // 403 for non-admin or admin without worker.view
+    await as(api, worker).get(`/api/v1/admin/workers/${worker.workerId}/photo`).expect(403);
+    await as(api, supportExec).get(`/api/v1/admin/workers/${worker.workerId}/photo`).expect(403);
+
+    // 200 for Super Admin and Verification Executive
+    for (const staff of [admin, verifExec]) {
+      const res = await as(api, staff)
+        .get(`/api/v1/admin/workers/${worker.workerId}/photo`)
+        .expect(200);
+      expect(Object.keys(res.body as object).sort()).toEqual([
+        'cacheKey',
+        'expiresAt',
+        'largeUrl',
+        'url',
+      ]);
+      expect(typeof res.body.url).toBe('string');
+      expect(typeof res.body.largeUrl).toBe('string');
+      expect(res.body.cacheKey).toBe(reqUpload.body.photoId);
+    }
   });
 });

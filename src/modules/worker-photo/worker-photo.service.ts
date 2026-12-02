@@ -299,6 +299,23 @@ export class WorkerPhotoService {
     return link;
   }
 
+  /** Admin read of a worker's current confirmed photo, or 404 when the worker or photo does not exist. */
+  async getForWorker(workerId: string, actorUserId?: string): Promise<PhotoLink> {
+    await this.workers.requireRefById(workerId);
+    const link = (await this.linksFor([workerId])).get(workerId);
+    if (!link) throw this.notFound();
+    if (actorUserId) {
+      await this.audit.record({
+        action: 'worker.photo_admin_view',
+        entityType: 'worker_profile_photo',
+        entityId: link.cacheKey,
+        actorId: actorUserId,
+        metadata: { workerId },
+      });
+    }
+    return link;
+  }
+
   /**
    * Contract for customer-facing reads: short-lived links to the CURRENT photo of each given worker. The caller has already
    * decided the workers are visible to the customer. A storage failure yields no link (the profile is still served).
