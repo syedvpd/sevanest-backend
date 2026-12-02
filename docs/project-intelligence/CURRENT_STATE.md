@@ -1,5 +1,24 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-02 Reopen Rejected Verification Check — Super Admin Only
+
+- Requirement: Implement `POST /api/v1/admin/verification/checks/{checkId}/reopen` so only `SUPER_ADMIN` (`verification.reopen` permission) can reopen a non-terminally `REJECTED` verification check back to `SUBMITTED`, preserving original rejection history and uploaded documents, returning it to the Verification Executive review queue, and recording audit logs.
+- Implementation:
+  1. `src/modules/users/rbac.constants.ts` & migration `prisma/migrations/20261202090000_add_verification_reopen_permission/migration.sql`: Added `PermissionCode.VERIFICATION_REOPEN` (`verification.reopen`) to `PERMISSION_CATALOG` and `SUPER_ADMIN_ONLY_PERMISSION_CODES` (excluded from all non-Super-Admin default roles).
+  2. `src/modules/verification/dto/verification.dto.ts`: Added `ReopenCheckDto` with mandatory trimmed non-empty `reason` (`@Length(1, 500)`).
+  3. `src/modules/verification/verification.service.ts` & `verification.controller.ts`: Added `POST /api/v1/admin/verification/checks/:checkId/reopen` (`@Permissions(PermissionCode.VERIFICATION_REOPEN)` -> `VerificationService.reopen`). Transitions `REJECTED -> SUBMITTED`, rejects terminal rejections (`CRIMINAL_RECORD_DISQUALIFIED`, `SUSPECTED_TAMPERING`) with `422 CHECK_DISQUALIFIED`, rejects non-`REJECTED` statuses with `409 INVALID_TRANSITION`, returns `404 CHECK_NOT_FOUND` for unknown checks, clears `reviewerUserId`/`claimedAt`/`lastActivityAt`/`rejectionCode`/`remarks` to return to the review queue, appends a `REVIEW` note (`Reopened by Super Admin: <reason>`), preserves prior `worker_verification_events` & `verification_documents`, and records `verification.reopen` in `audit_logs`.
+  4. `docs/openapi.json`: Regenerated with `/admin/verification/checks/{checkId}/reopen` and `ReopenCheckDto` / `AdminWorkerVerificationResponse`.
+  5. Tests: Added unit suite `src/modules/verification/verification.reopen.spec.ts` and integration suite `test/integration/verification.reopen.int-spec.ts`. Also updated hardcoded `startDate: '2026-12-01'` to a dynamic future date in `src/modules/booking/booking.service.address-serviceability.spec.ts` and `src/modules/booking/worker.opportunity-adversarial.spec.ts` so CI unit tests pass past 2026-12-01.
+- Evidence (2026-12-02 local):
+  - `npx prisma migrate deploy` (against local `TEST_DATABASE_URL` `sevanest_test`) — applied `20261202090000_add_verification_reopen_permission` (exit 0).
+  - `npx prisma validate` — valid (exit 0); `npm run check:migrations` — ok (1 new migration after origin/main, exit 0); `npm run typecheck` — 0 errors (exit 0); `npm run lint` — 0 errors (exit 0); `npm run format:check` — clean (exit 0); `npm run build` — exit 0.
+  - `npx jest src/modules/verification/verification.reopen.spec.ts` — 1/1 suite, 9/9 passed (exit 0).
+  - `npm test` — 79/79 suites passed (739 passed, 8 skipped in `admin-login-throttle.service.spec.ts` gated on `THROTTLE_SPEC_REDIS_URL`, 747 total, exit 0).
+  - `npm run test:e2e` — 2/2 suites passed (29/29 passed, exit 0).
+  - `test/integration/verification.reopen.int-spec.ts` (real local Postgres `sevanest_test` & Redis) — 1/1 suite, 2/2 passed (exit 0).
+  - `test/integration/verification.api.int-spec.ts` + `verification.decisions.int-spec.ts` (dirty `sevanest_test`) — 50/52 passed; 2 pre-existing dirty-DB queue-pagination failures (`lists the queue oldest first` and `flags OVERDUE after 24 business hours`).
+- NOT verified: Full 77-suite `npm run test:integration` on a fresh seeded CI database; GitHub Actions CI run (no commit/push performed).
+
 ## 2026-12-01 Worker iOS App Bugs 001-031 Backend Gap Closure
 
 - Root cause / gaps identified:

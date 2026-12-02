@@ -49,6 +49,8 @@ export const PermissionCode = {
   VERIFICATION_SIGNOFF: 'verification.signoff',
   /** D-90: release or reassign a check claimed by another reviewer. */
   VERIFICATION_REASSIGN: 'verification.reassign',
+  /** Super Admin only: reopen a non-terminally rejected verification check (REJECTED -> SUBMITTED). */
+  VERIFICATION_REOPEN: 'verification.reopen',
   /** D-90: activate a signed-off worker (live in search and matching). */
   WORKER_ACTIVATE: 'worker.activate',
   MATCHING_RUN: 'matching.run',
@@ -123,6 +125,10 @@ export const PERMISSION_CATALOG: ReadonlyArray<{
   {
     code: PermissionCode.VERIFICATION_REASSIGN,
     description: 'Release or reassign a verification check claimed by another reviewer',
+  },
+  {
+    code: PermissionCode.VERIFICATION_REOPEN,
+    description: 'Reopen a non-terminally rejected verification check (Super Admin only)',
   },
   {
     code: PermissionCode.WORKER_ACTIVATE,
@@ -221,6 +227,7 @@ export const SUPER_ADMIN_ONLY_PERMISSION_CODES: readonly string[] = [
   PermissionCode.AUDIT_VIEW,
   PermissionCode.ADMIN_MANAGE_USERS,
   PermissionCode.WORKER_BLACKLIST_LIFT,
+  PermissionCode.VERIFICATION_REOPEN,
 ];
 
 /**

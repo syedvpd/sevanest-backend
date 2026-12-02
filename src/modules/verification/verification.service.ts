@@ -30,6 +30,7 @@ import {
   ReassignReviewDto,
   RejectCheckDto,
   ReleaseReviewDto,
+  ReopenCheckDto,
   SignOffDto,
   AdminWorkerVerificationResponse,
   ApproveCheckDto,
@@ -684,6 +685,57 @@ export class VerificationService {
         terminal: TERMINAL_REJECTION_CODES.has(dto.reasonCode),
       }),
       notifyParams: { reasonCode: dto.reasonCode },
+    });
+  }
+
+  /**
+   * Super Admin only: reopen a non-terminally rejected check (REJECTED -> SUBMITTED) so it returns to the
+   * Verification Executive review queue while preserving the original rejection event and uploaded documents.
+   */
+  reopen(
+    checkId: string,
+    dto: ReopenCheckDto,
+    admin: VerificationActor,
+  ): Promise<AdminWorkerVerificationResponse> {
+    return this.transition(checkId, admin, {
+      action: 'verification.reopen',
+      from: ['REJECTED'],
+      to: 'SUBMITTED',
+      remarks: dto.reason,
+      notifyWorker: false,
+      preflight: async (check, tx) => {
+        if (check.rejectionCode && TERMINAL_REJECTION_CODES.has(check.rejectionCode)) {
+          throw new DomainException(
+            VerificationErrorCode.CHECK_DISQUALIFIED,
+            'Checks rejected for a disqualifying reason cannot be reopened',
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
+        }
+        await this.repository.addNote(
+          {
+            checkId: check.id,
+            kind: 'REVIEW',
+            body: `Reopened by Super Admin: ${dto.reason}`,
+            authorUserId: admin.userId,
+          },
+          tx,
+        );
+        return 'proceed' as const;
+      },
+      update: (now) => ({
+        status: 'SUBMITTED',
+        submittedAt: now,
+        reviewedAt: null,
+        reviewerUserId: null,
+        claimedAt: null,
+        lastActivityAt: null,
+        rejectionCode: null,
+        remarks: null,
+      }),
+      metadata: (check) => ({
+        previousRejectionCode: check.rejectionCode,
+        previousReviewerUserId: check.reviewerUserId,
+      }),
     });
   }
 

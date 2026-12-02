@@ -257,17 +257,18 @@ describe('Adversarial Stress Suite — Worker Opportunity Acceptance & Booking S
         ...baseBooking,
         status: 'INTERVIEW_TRIAL_COMPLETED',
       };
+      const futureStartDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
       mockRepo.lock.mockResolvedValueOnce({ ...completedTrialBooking });
       mockRepo.findById.mockResolvedValueOnce({
         ...completedTrialBooking,
         status: 'PENDING_PAYMENT',
-        startDate: '2026-12-01',
+        startDate: futureStartDate,
       });
 
       const res = await bookingService.act(
         completedTrialBooking.id,
         'confirm-worker',
-        { startDate: '2026-12-01' },
+        { startDate: futureStartDate },
         assignedWorkerActor,
       );
 
@@ -276,7 +277,7 @@ describe('Adversarial Stress Suite — Worker Opportunity Acceptance & Booking S
         completedTrialBooking.id,
         expect.objectContaining({
           status: 'PENDING_PAYMENT',
-          startDate: '2026-12-01',
+          startDate: futureStartDate,
         }),
         expect.anything(),
       );
@@ -305,17 +306,18 @@ describe('Adversarial Stress Suite — Worker Opportunity Acceptance & Booking S
         ...baseBooking,
         status: 'INTERVIEW_TRIAL_COMPLETED',
       };
+      const futureStartDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
       mockRepo.lock.mockResolvedValueOnce({ ...completedTrialBooking });
       mockRepo.findById.mockResolvedValueOnce({
         ...completedTrialBooking,
         status: 'PENDING_PAYMENT',
-        startDate: '2026-12-01',
+        startDate: futureStartDate,
       });
 
       const res = await bookingService.act(
         completedTrialBooking.id,
         'confirm-worker',
-        { startDate: '2026-12-01' },
+        { startDate: futureStartDate },
         customerActor,
       );
 
@@ -324,7 +326,7 @@ describe('Adversarial Stress Suite — Worker Opportunity Acceptance & Booking S
         completedTrialBooking.id,
         expect.objectContaining({
           status: 'PENDING_PAYMENT',
-          startDate: '2026-12-01',
+          startDate: futureStartDate,
         }),
         expect.anything(),
       );
@@ -347,7 +349,7 @@ describe('Adversarial Stress Suite — Worker Opportunity Acceptance & Booking S
         bookingService.act(
           baseBooking.id,
           'confirm-worker',
-          { startDate: '2026-12-01' },
+          { startDate: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10) },
           customerActor,
         ),
       ).rejects.toMatchObject({
@@ -377,7 +379,7 @@ describe('Adversarial Stress Suite — Worker Opportunity Acceptance & Booking S
         bookingService.act(
           baseBooking.id,
           'confirm-worker',
-          { startDate: '2026-12-01' },
+          { startDate: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10) },
           otherCustomerActor,
         ),
       ).rejects.toMatchObject({

@@ -118,6 +118,19 @@ export class ReleaseReviewDto {
   reason?: string;
 }
 
+export class ReopenCheckDto {
+  @ApiProperty({
+    minLength: 1,
+    maxLength: 500,
+    example: 'Administrative reconsideration after reviewing supporting explanation',
+    description: 'Mandatory administrative reason for reopening a non-terminally rejected check.',
+  })
+  @Transform(trim)
+  @IsString()
+  @Length(1, 500)
+  reason!: string;
+}
+
 export class ReassignReviewDto {
   @ApiProperty({ description: 'Admin user id of the new reviewer (needs verification.review).' })
   @IsUUID()

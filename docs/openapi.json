@@ -29552,6 +29552,123 @@
         ]
       }
     },
+    "/admin/verification/checks/{checkId}/reopen": {
+      "post": {
+        "description": "Requires `verification.reopen` (Super Admin only; 403 FORBIDDEN for all other roles). Moves a non-terminal REJECTED check back to SUBMITTED so it returns to the Verification Executive review queue, preserving the original rejection event, uploaded documents, and full history. Terminal rejections (CRIMINAL_RECORD_DISQUALIFIED, SUSPECTED_TAMPERING) return 422 CHECK_DISQUALIFIED; non-REJECTED checks return 409 INVALID_TRANSITION; unknown checkId returns 404 CHECK_NOT_FOUND.",
+        "operationId": "AdminVerificationController_reopen",
+        "parameters": [
+          {
+            "name": "checkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenCheckDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWorkerVerificationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or failed validation (VALIDATION_FAILED, BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked access token (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account type, role or permission does not allow this (FORBIDDEN), or the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to someone else (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (RATE_LIMITED); retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_ERROR); the body carries a requestId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency (database, Redis or a provider) is unavailable (SERVICE_UNAVAILABLE); safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reopen a non-terminally rejected check (Super Admin only; REJECTED to SUBMITTED)",
+        "tags": [
+          "Admin - Verification"
+        ]
+      }
+    },
     "/admin/verification/checks/{checkId}/release-review": {
       "post": {
         "description": "The claiming reviewer, or a supervisor holding verification.reassign. 409 CHECK_NOT_CLAIMED, 409 CHECK_NOT_ASSIGNED_TO_YOU. A claim idle for 30 minutes is released automatically.",
@@ -48891,6 +49008,21 @@
         },
         "required": [
           "reasonCode"
+        ]
+      },
+      "ReopenCheckDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "example": "Administrative reconsideration after reviewing supporting explanation",
+            "description": "Mandatory administrative reason for reopening a non-terminally rejected check."
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "ReleaseReviewDto": {

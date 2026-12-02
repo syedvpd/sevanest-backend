@@ -110,6 +110,8 @@ describe('BookingService address serviceability and mandatory address validation
     );
   });
 
+  const futureStartDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+
   const validHomeDto: CreateBookingDto = {
     category: 'HOUSE_MAID',
     areaId: 'area-1',
@@ -117,7 +119,7 @@ describe('BookingService address serviceability and mandatory address validation
     availableFrom: '09:00',
     availableTo: '11:00',
     addressId: 'addr-1',
-    startDate: '2026-12-01',
+    startDate: futureStartDate,
   };
 
   describe('D-98: Address serviceability validation', () => {

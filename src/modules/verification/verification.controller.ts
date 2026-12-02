@@ -31,6 +31,7 @@ import {
   ReassignReviewDto,
   RejectCheckDto,
   ReleaseReviewDto,
+  ReopenCheckDto,
   RemarksDto,
   RequestDocumentUploadDto,
   RequirementsResponse,
@@ -222,6 +223,23 @@ export class AdminVerificationController {
     @CurrentUser() admin: AuthenticatedUser,
   ): Promise<AdminWorkerVerificationResponse> {
     return this.verification.reject(checkId, dto, await this.actor(admin));
+  }
+
+  @Post('checks/:checkId/reopen')
+  @ApiModelResponse(AdminWorkerVerificationResponse)
+  @HttpCode(HttpStatus.OK)
+  @Permissions(PermissionCode.VERIFICATION_REOPEN)
+  @ApiOperation({
+    summary: 'Reopen a non-terminally rejected check (Super Admin only; REJECTED to SUBMITTED)',
+    description:
+      'Requires `verification.reopen` (Super Admin only; 403 FORBIDDEN for all other roles). Moves a non-terminal REJECTED check back to SUBMITTED so it returns to the Verification Executive review queue, preserving the original rejection event, uploaded documents, and full history. Terminal rejections (CRIMINAL_RECORD_DISQUALIFIED, SUSPECTED_TAMPERING) return 422 CHECK_DISQUALIFIED; non-REJECTED checks return 409 INVALID_TRANSITION; unknown checkId returns 404 CHECK_NOT_FOUND.',
+  })
+  async reopen(
+    @Param('checkId', ParseUUIDPipe) checkId: string,
+    @Body() dto: ReopenCheckDto,
+    @CurrentUser() admin: AuthenticatedUser,
+  ): Promise<AdminWorkerVerificationResponse> {
+    return this.verification.reopen(checkId, dto, await this.actor(admin));
   }
 
   @Post('checks/:checkId/release-review')
