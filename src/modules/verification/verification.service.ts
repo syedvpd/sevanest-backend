@@ -5,7 +5,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { AlertsService } from '../alerts/alerts.service';
 import { DomainException } from '../../common/errors/domain.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { indiaToday } from '../../common/time/india';
+import { indiaToday, isRealDate } from '../../common/time/india';
 import { NotificationEvent } from '../../common/outbox/notification-events';
 import { OutboxService } from '../../common/outbox/outbox.service';
 import { Page, skipFor } from '../../common/pagination/pagination';
@@ -47,6 +47,8 @@ import {
   SetRequirementsDto,
   StoredCheckStatus,
   VerificationLevel,
+  VerificationHistoryQuery,
+  VerificationHistoryResponse,
   VerificationQueueQuery,
   WorkerVerificationResponse,
 } from './dto/verification.dto';
@@ -513,6 +515,46 @@ export class VerificationService {
         uploadedDocuments: uploadedByCheck.get(c.id) ?? 0,
       })),
       meta: { page: query.page, limit: query.limit, total },
+    };
+  }
+
+  async history(query: VerificationHistoryQuery): Promise<VerificationHistoryResponse> {
+    const problems: Array<{ field: string; messages: string[] }> = [];
+    for (const field of ['from', 'to'] as const) {
+      const value = query[field];
+      if (value !== undefined && !isRealDate(value)) {
+        problems.push({ field, messages: [`${field} must be a real calendar date`] });
+      }
+    }
+    if (problems.length === 0 && query.from && query.to && query.to < query.from) {
+      problems.push({ field: 'to', messages: ['to must not be before from'] });
+    }
+    if (problems.length > 0) {
+      throw new DomainException(
+        ErrorCode.VALIDATION_FAILED,
+        'Request validation failed',
+        HttpStatus.BAD_REQUEST,
+        problems,
+      );
+    }
+    const { items, total } = await this.repository.listHistory(
+      {
+        search: query.search,
+        status: query.status,
+        from: query.from ? new Date(`${query.from}T00:00:00+05:30`) : undefined,
+        to: query.to ? new Date(Date.parse(`${query.to}T00:00:00+05:30`) + 86_400_000) : undefined,
+      },
+      skipFor(query),
+      query.limit,
+    );
+    return {
+      data: items,
+      meta: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: total === 0 ? 0 : Math.ceil(total / query.limit),
+      },
     };
   }
 

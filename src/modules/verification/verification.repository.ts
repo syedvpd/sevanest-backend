@@ -467,4 +467,163 @@ export class VerificationRepository {
     );
     return rows[0]?.ok === true;
   }
+
+  // --- verification history ---------------------------------------------------------------------------------
+
+  async listHistory(
+    filter: {
+      search?: string;
+      status?: 'APPROVED' | 'REJECTED';
+      from?: Date;
+      to?: Date;
+    },
+    skip: number,
+    take: number,
+  ): Promise<{ items: VerificationHistoryRow[]; total: number }> {
+    const conditions: Prisma.Sql[] = [
+      Prisma.sql`al.action IN (${Prisma.join([...VERIFICATION_HISTORY_ACTIONS])})`,
+    ];
+    if (filter.status) {
+      conditions.push(Prisma.sql`al.metadata->>'to' = ${filter.status}`);
+    }
+    if (filter.from) {
+      conditions.push(Prisma.sql`al.created_at >= ${filter.from}`);
+    }
+    if (filter.to) {
+      conditions.push(Prisma.sql`al.created_at < ${filter.to}`);
+    }
+    if (filter.search) {
+      const escaped = filter.search.replace(/[%_\\]/g, '\\$&');
+      const pattern = `%${escaped}%`;
+      if (UUID_RE.test(filter.search)) {
+        conditions.push(
+          Prisma.sql`(wp.id = ${filter.search}::uuid OR wp.name ILIKE ${pattern} ESCAPE '\\' OR wp.application_reference ILIKE ${pattern} ESCAPE '\\')`,
+        );
+      } else {
+        conditions.push(
+          Prisma.sql`(wp.name ILIKE ${pattern} ESCAPE '\\' OR wp.application_reference ILIKE ${pattern} ESCAPE '\\')`,
+        );
+      }
+    }
+    const whereClause = Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`;
+    const joins = Prisma.sql`
+      FROM audit_logs al
+      LEFT JOIN verification_documents vd
+        ON vd.id = CASE
+          WHEN al.entity_type = 'verification_document'
+            AND al.entity_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+            THEN al.entity_id::uuid
+          ELSE NULL
+        END
+      LEFT JOIN worker_verification_checks wvc
+        ON wvc.id = CASE
+          WHEN al.entity_type = 'worker_verification_check'
+            AND al.entity_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+            THEN al.entity_id::uuid
+          WHEN al.entity_type = 'verification_document'
+            THEN vd.check_id
+          ELSE NULL
+        END
+      LEFT JOIN worker_profiles wp
+        ON wp.id = COALESCE(
+          CASE
+            WHEN al.entity_type = 'worker_profile'
+              AND al.entity_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+              THEN al.entity_id::uuid
+            ELSE NULL
+          END,
+          wvc.worker_id,
+          CASE
+            WHEN (al.metadata->>'workerId') ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+              THEN (al.metadata->>'workerId')::uuid
+            ELSE NULL
+          END
+        )
+      LEFT JOIN users u ON u.id = al.actor_id
+      LEFT JOIN admin_profiles ap ON ap.user_id = al.actor_id
+      LEFT JOIN worker_profiles actor_wp ON actor_wp.user_id = al.actor_id
+    `;
+
+    const [countRows, items] = await Promise.all([
+      this.prisma.$queryRaw<Array<{ total: bigint }>>(
+        Prisma.sql`SELECT COUNT(*)::bigint AS total ${joins} ${whereClause}`,
+      ),
+      this.prisma.$queryRaw<VerificationHistoryRow[]>(Prisma.sql`
+        SELECT
+          al.id AS "id",
+          wp.id AS "workerId",
+          wp.name AS "workerName",
+          wp.application_reference AS "applicationReference",
+          wvc.id AS "checkId",
+          COALESCE(wvc.check_type::text, al.metadata->>'checkType') AS "checkType",
+          al.action AS "action",
+          al.actor_id AS "actorId",
+          COALESCE(ap.full_name, actor_wp.name) AS "actorName",
+          COALESCE(NULLIF(al.actor_role, ''), u.type::text) AS "actorRole",
+          al.metadata->>'from' AS "previousStatus",
+          al.metadata->>'to' AS "newStatus",
+          COALESCE(wve_match.remarks, al.metadata->>'reason') AS "remarks",
+          al.created_at AS "timestamp"
+        ${joins}
+        LEFT JOIN LATERAL (
+          SELECT wve.remarks
+          FROM worker_verification_events wve
+          WHERE al.entity_type = 'worker_verification_check'
+            AND wvc.id IS NOT NULL
+            AND wve.check_id = wvc.id
+            AND wve.actor_user_id = al.actor_id
+            AND wve.to_status::text = al.metadata->>'to'
+            AND (al.metadata->>'from' IS NULL OR wve.from_status::text IS NOT DISTINCT FROM al.metadata->>'from')
+            AND ABS(EXTRACT(EPOCH FROM (wve.created_at - al.created_at))) < 5
+          ORDER BY ABS(EXTRACT(EPOCH FROM (wve.created_at - al.created_at))) ASC, wve.created_at DESC
+          LIMIT 1
+        ) wve_match ON TRUE
+        ${whereClause}
+        ORDER BY al.created_at DESC, al.id DESC
+        LIMIT ${take} OFFSET ${skip}
+      `),
+    ]);
+    return { items, total: Number(countRows[0]?.total ?? 0) };
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const VERIFICATION_HISTORY_ACTIONS = [
+  'verification.document_request',
+  'verification.document_confirm',
+  'verification.check_submit',
+  'verification.start_review',
+  'verification.release_review',
+  'verification.reassign_review',
+  'verification.claim_auto_released',
+  'verification.document_view',
+  'verification.document_details',
+  'verification.document_integrity_failed',
+  'verification.document_content_rejected',
+  'verification.document_abandoned_purged',
+  'verification.note_add',
+  'verification.approve',
+  'verification.reject',
+  'verification.recheck',
+  'verification.reopen',
+  'verification.worker_signoff',
+  'worker.activate',
+] as const;
+
+export interface VerificationHistoryRow {
+  id: string;
+  workerId: string | null;
+  workerName: string | null;
+  applicationReference: string | null;
+  checkId: string | null;
+  checkType: string | null;
+  action: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  previousStatus: string | null;
+  newStatus: string | null;
+  remarks: string | null;
+  timestamp: Date;
 }

@@ -517,3 +517,68 @@ export class DocumentLinkResponse {
 export class RequirementsResponse {
   @ApiProperty({ enum: CHECK_TYPES, isArray: true }) checkTypes!: CheckType[];
 }
+
+export class VerificationHistoryQuery extends PageQueryDto {
+  @ApiPropertyOptional({
+    description: 'Search by worker name, worker ID (UUID), or application reference.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 100)
+  search?: string;
+
+  @ApiPropertyOptional({
+    enum: ['APPROVED', 'REJECTED'],
+    description: 'Optional status filter (APPROVED or REJECTED).',
+  })
+  @IsOptional()
+  @IsIn(['APPROVED', 'REJECTED'])
+  status?: 'APPROVED' | 'REJECTED';
+
+  @ApiPropertyOptional({
+    example: '2026-12-01',
+    description: 'Start date (YYYY-MM-DD, India calendar, inclusive).',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from must be a date written as YYYY-MM-DD' })
+  from?: string;
+
+  @ApiPropertyOptional({
+    example: '2026-12-31',
+    description: 'End date (YYYY-MM-DD, India calendar, inclusive).',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'to must be a date written as YYYY-MM-DD' })
+  to?: string;
+}
+
+export class VerificationHistoryItem {
+  @ApiProperty() id!: string;
+  @ApiProperty({ nullable: true, type: String }) workerId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) workerName!: string | null;
+  @ApiProperty({ nullable: true, type: String, example: 'SEVA00000042' })
+  applicationReference!: string | null;
+  @ApiProperty({ nullable: true, type: String }) checkId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) checkType!: string | null;
+  @ApiProperty({ example: 'verification.approve' }) action!: string;
+  @ApiProperty({ nullable: true, type: String }) actorId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) actorName!: string | null;
+  @ApiProperty({ nullable: true, type: String }) actorRole!: string | null;
+  @ApiProperty({ nullable: true, type: String }) previousStatus!: string | null;
+  @ApiProperty({ nullable: true, type: String }) newStatus!: string | null;
+  @ApiProperty({ nullable: true, type: String }) remarks!: string | null;
+  @ApiProperty({ type: Date }) timestamp!: Date;
+}
+
+export class VerificationHistoryMeta {
+  @ApiProperty({ example: 1 }) page!: number;
+  @ApiProperty({ example: 20 }) limit!: number;
+  @ApiProperty({ example: 100 }) total!: number;
+  @ApiProperty({ example: 5 }) totalPages!: number;
+}
+
+export class VerificationHistoryResponse {
+  @ApiProperty({ type: [VerificationHistoryItem] }) data!: VerificationHistoryItem[];
+  @ApiProperty({ type: VerificationHistoryMeta }) meta!: VerificationHistoryMeta;
+}

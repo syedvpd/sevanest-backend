@@ -29038,6 +29038,158 @@
         ]
       }
     },
+    "/admin/verification/history": {
+      "get": {
+        "description": "Requires `verification.review` (Super Admin, Verification Executive, Verification Supervisor; 403 FORBIDDEN for other roles). Returns every recorded verification activity (submissions, document uploads/reviews, review starts, approvals, rejections, recheck requests, reopened checks, sign-offs, activations) as a separate row sorted newest first. Filters: search (worker name, workerId, or applicationReference), status (APPROVED or REJECTED), from/to (YYYY-MM-DD India calendar).",
+        "operationId": "AdminVerificationController_history",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search by worker name, worker ID (UUID), or application reference.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Optional status filter (APPROVED or REJECTED).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APPROVED",
+                "REJECTED"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "description": "Start date (YYYY-MM-DD, India calendar, inclusive).",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "description": "End date (YYYY-MM-DD, India calendar, inclusive).",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or failed validation (VALIDATION_FAILED, BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked access token (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account type, role or permission does not allow this (FORBIDDEN), or the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (RATE_LIMITED); retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_ERROR); the body carries a requestId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency (database, Redis or a provider) is unavailable (SERVICE_UNAVAILABLE); safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verification activity history across all workers (newest first, paginated)",
+        "tags": [
+          "Admin - Verification"
+        ]
+      }
+    },
     "/admin/verification/requirements": {
       "get": {
         "operationId": "AdminVerificationController_requirements",
@@ -48912,6 +49064,128 @@
           "isOverdue",
           "decidedAt",
           "uploadedDocuments"
+        ]
+      },
+      "VerificationHistoryItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "workerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "applicationReference": {
+            "type": "string",
+            "nullable": true,
+            "example": "SEVA00000042"
+          },
+          "checkId": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkType": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "type": "string",
+            "example": "verification.approve"
+          },
+          "actorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorRole": {
+            "type": "string",
+            "nullable": true
+          },
+          "previousStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "newStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "remarks": {
+            "type": "string",
+            "nullable": true
+          },
+          "timestamp": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workerId",
+          "workerName",
+          "applicationReference",
+          "checkId",
+          "checkType",
+          "action",
+          "actorId",
+          "actorName",
+          "actorRole",
+          "previousStatus",
+          "newStatus",
+          "remarks",
+          "timestamp"
+        ]
+      },
+      "VerificationHistoryMeta": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          },
+          "total": {
+            "type": "number",
+            "example": 100
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "page",
+          "limit",
+          "total",
+          "totalPages"
+        ]
+      },
+      "VerificationHistoryResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerificationHistoryItem"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/VerificationHistoryMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "RequestDocumentUploadDto": {

@@ -1,5 +1,22 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-02 Verification History Endpoint (`GET /api/v1/admin/verification/history`)
+
+- Requirement: Implement `GET /api/v1/admin/verification/history` for `SUPER_ADMIN` and `VERIFICATION_EXECUTIVE` (`verification.review` permission) returning every per-worker verification activity as a separate row (newest first) with server-side `search` (`workerName`, `workerId`, `applicationReference`), `status` (`APPROVED`/`REJECTED`), `from`/`to` India-calendar date filtering, and pagination (`{ data, meta: { page, limit, total, totalPages } }`).
+- Implementation:
+  1. `src/modules/verification/dto/verification.dto.ts`: Added `VerificationHistoryQuery`, `VerificationHistoryItem`, `VerificationHistoryMeta`, and `VerificationHistoryResponse`.
+  2. `src/modules/verification/verification.repository.ts`: Added `VERIFICATION_HISTORY_ACTIONS` and `listHistory(...)` querying `audit_logs` joined with `verification_documents`, `worker_verification_checks`, `worker_profiles`, `users`, `admin_profiles`, and `worker_verification_events` (preserving actual `remarks`, `actorName`, `actorRole`, `previousStatus`, `newStatus`, and `timestamp` without fabricating missing values, and excluding unrelated audit events).
+  3. `src/modules/verification/verification.service.ts` & `verification.controller.ts`: Added `VerificationService.history()` (with `isRealDate` / `to >= from` validation) and `GET /api/v1/admin/verification/history` protected by `@Permissions(PermissionCode.VERIFICATION_REVIEW)`.
+  4. `docs/openapi.json`: Regenerated with `/admin/verification/history` and `VerificationHistoryResponse`.
+  5. Tests: Added unit suite `src/modules/verification/verification.history.spec.ts` and real-DB integration suite `test/integration/verification.history.int-spec.ts`.
+- Evidence (2026-12-02 local):
+  - `npm run typecheck` — 0 errors (exit 0); `npm run lint` — 0 errors (exit 0); `npm run format:check` — clean (exit 0); `npm run build` — exit 0.
+  - `npm test` — 80/80 suites passed (742 passed, 8 skipped in `admin-login-throttle.service.spec.ts` gated on `THROTTLE_SPEC_REDIS_URL`, 750 total, exit 0).
+  - `npm run test:e2e` — 2/2 suites passed (29/29 passed, exit 0).
+  - `test/integration/verification.history.int-spec.ts` (real local Postgres `sevanest_test` & Redis) — 1/1 suite passed (1/1 test, exit 0).
+  - `test/integration/modules.workforce.int-spec.ts` — 1/1 suite passed (10/10 passed, exit 0).
+- NOT verified: Full 78-suite `npm run test:integration` on a fresh seeded CI database; GitHub Actions CI run (no commit/push performed yet).
+
 ## 2026-12-02 Reopen Rejected Verification Check — Super Admin Only
 
 - Requirement: Implement `POST /api/v1/admin/verification/checks/{checkId}/reopen` so only `SUPER_ADMIN` (`verification.reopen` permission) can reopen a non-terminally `REJECTED` verification check back to `SUBMITTED`, preserving original rejection history and uploaded documents, returning it to the Verification Executive review queue, and recording audit logs.

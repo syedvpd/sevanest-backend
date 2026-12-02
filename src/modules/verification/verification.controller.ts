@@ -37,6 +37,8 @@ import {
   RequirementsResponse,
   SetRequirementsDto,
   SignOffDto,
+  VerificationHistoryQuery,
+  VerificationHistoryResponse,
   VerificationQueueQuery,
   WorkerVerificationResponse,
 } from './dto/verification.dto';
@@ -53,6 +55,7 @@ import { VerificationActor, VerificationService } from './verification.service';
   DocumentLinkResponse,
   RequirementsResponse,
   QueueItem,
+  VerificationHistoryResponse,
 )
 @RequireUserType('WORKER')
 @Controller({ path: 'workers/me/verification', version: '1' })
@@ -127,6 +130,7 @@ export class WorkerVerificationController {
   DocumentLinkResponse,
   RequirementsResponse,
   QueueItem,
+  VerificationHistoryResponse,
 )
 @RequireUserType('ADMIN')
 @Controller({ path: 'admin/verification', version: '1' })
@@ -149,6 +153,18 @@ export class AdminVerificationController {
     @CurrentUser() admin: AuthenticatedUser,
   ): Promise<Page<QueueItem>> {
     return this.verification.queue(query, await this.actor(admin));
+  }
+
+  @Get('history')
+  @ApiModelResponse(VerificationHistoryResponse)
+  @Permissions(PermissionCode.VERIFICATION_REVIEW)
+  @ApiOperation({
+    summary: 'Verification activity history across all workers (newest first, paginated)',
+    description:
+      'Requires `verification.review` (Super Admin, Verification Executive, Verification Supervisor; 403 FORBIDDEN for other roles). Returns every recorded verification activity (submissions, document uploads/reviews, review starts, approvals, rejections, recheck requests, reopened checks, sign-offs, activations) as a separate row sorted newest first. Filters: search (worker name, workerId, or applicationReference), status (APPROVED or REJECTED), from/to (YYYY-MM-DD India calendar).',
+  })
+  history(@Query() query: VerificationHistoryQuery): Promise<VerificationHistoryResponse> {
+    return this.verification.history(query);
   }
 
   @Get('requirements')
@@ -355,6 +371,7 @@ export class AdminVerificationController {
   DocumentLinkResponse,
   RequirementsResponse,
   QueueItem,
+  VerificationHistoryResponse,
 )
 @RequireUserType('ADMIN')
 @Controller({ path: 'admin/workers/:workerId/verification', version: '1' })
