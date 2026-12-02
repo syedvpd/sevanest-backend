@@ -133,8 +133,9 @@ describe('QA - cross-module concurrency and deadlock probes (integration)', () =
       const booking = await bookingStatus(b.id);
       const payment = (await api.prisma.payment.findUniqueOrThrow({ where: { id: pay.id } }))
         .status;
-      // Money is never lost track of: a success is recorded whatever happened to the booking; a confirmed booking has a paid payment.
-      if (payment !== 'SUCCEEDED') bad.push(`round ${i}: payment ${payment}`);
+      // Money is never lost track of: a success (or refund once cancelled) is recorded whatever happened to the booking; a confirmed booking has a paid payment.
+      if (!['SUCCEEDED', 'REFUND_PENDING', 'REFUNDED'].includes(payment))
+        bad.push(`round ${i}: payment ${payment}`);
       if (booking === 'CONFIRMED' && payment !== 'SUCCEEDED')
         bad.push(`round ${i}: confirmed without payment`);
       if (!['CONFIRMED', 'CANCELLED'].includes(booking)) bad.push(`round ${i}: booking ${booking}`);

@@ -80,6 +80,7 @@ describe('Module boundaries (static)', () => {
       // History composes Booking (finished bookings) and Payment (money held) for the customer History screen; nothing depends on it.
       history: ['booking', 'payment', 'users'],
       'admin-profile': ['users'],
+      'worker-photo': ['workers', 'users'],
       // Existing modules gained leaf dependencies.
     };
     allowed.booking = [
