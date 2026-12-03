@@ -1,6 +1,6 @@
 # Verification notifications and re-verification uploads
 
-Date: 2026-12-03. Status: implemented and verified locally; user authorized committing/publication on main. This report captures the pre-publication evidence; final Git/Render results are reported separately. The earlier BUG-14 worker rejection/reconsideration release is separate: commit `29de401` was pushed, GitHub CI run 118 succeeded, and both routes appeared in Render OpenAPI at `2026-12-03T05:53:42.8850167Z` (11:23 IST). No real applicant was changed during that verification.
+Date: 2026-12-03. Status: implemented and verified locally; the user authorized committing on main. Automatic approval review rejected push because separate push authorization was not explicit; publication remains blocked. This report captures the pre-publication evidence; final Git/Render results are reported separately. The earlier BUG-14 worker rejection/reconsideration release is separate: commit `29de401` was pushed, GitHub CI run 118 succeeded, and both routes appeared in Render OpenAPI at `2026-12-03T05:53:42.8850167Z` (11:23 IST). No real applicant was changed during that verification.
 
 ## 1. Incorrect document notifications
 
