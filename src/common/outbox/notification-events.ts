@@ -66,6 +66,7 @@ export const NotificationEvent = {
   WORKER_APPLICATION_RECONSIDERED: 'WORKER_APPLICATION_RECONSIDERED',
   /** Admin: verification documents submitted for review. */
   DOCUMENTS_SUBMITTED: 'DOCUMENTS_SUBMITTED',
+  CHECK_SUBMITTED: 'CHECK_SUBMITTED',
   /** Admin: a new support ticket was created. */
   TICKET_CREATED: 'TICKET_CREATED',
 } as const;
@@ -88,7 +89,7 @@ export const EVENT_PARAMS: Record<NotificationEventCode, readonly string[]> = {
   REPLACEMENT_UPDATE: ['bookingId', 'replacementId', 'status'],
   FIND_ANOTHER_WORKER: ['bookingId', 'successorBookingId'],
   TICKET_UPDATE: ['ticketId', 'status'],
-  RECHECK_DUE: ['checkType'],
+  RECHECK_DUE: ['checkType', 'workerId', 'checkId', 'recheckCycle', 'audience'],
   PAYMENT_UNDER_REVIEW: ['bookingId', 'paymentId'],
   PAYMENT_REFUND_INITIATED: ['bookingId', 'paymentId'],
   PAYMENT_REFUNDED: ['bookingId', 'paymentId'],
@@ -113,7 +114,8 @@ export const EVENT_PARAMS: Record<NotificationEventCode, readonly string[]> = {
   CUSTOMER_REGISTERED: ['customerId'],
   WORKER_REGISTERED: ['workerId'],
   WORKER_APPLICATION_SUBMITTED: ['workerId'],
-  DOCUMENTS_SUBMITTED: ['workerId', 'checkType'],
+  DOCUMENTS_SUBMITTED: ['workerId', 'checkType', 'checkId', 'submissionType'],
+  CHECK_SUBMITTED: ['workerId', 'checkType', 'checkId'],
   TICKET_CREATED: ['ticketId'],
 };
 

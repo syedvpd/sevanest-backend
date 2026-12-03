@@ -170,7 +170,7 @@ export class VerificationService {
    * Scheduler entry (worker process): reminds each worker once per due date that an approved check is due for re-check
    * (FRD section 6 "Recheck due"). Purely a notification: it never changes a check, so it can neither mark a worker verified
    * nor touch searchability, which already excludes a check once its date is reached (verifiedWorkerCondition). The admin
-   * recipient of the FRD matrix has no defined routing (Q-57) and is not notified. Idempotent: safe to run concurrently.
+   * recipients are the existing Super Admin and Verification Executive audience. Idempotent: safe to run concurrently.
    */
   async notifyRecheckDue(limit = 100): Promise<number> {
     return this.repository.transaction(async (tx) => {
@@ -187,7 +187,12 @@ export class VerificationService {
           {
             event: NotificationEvent.RECHECK_DUE,
             recipients: [...new Set([row.userId, ...adminIds])],
-            params: { checkType: row.checkType },
+            params: {
+              checkType: row.checkType,
+              workerId: row.workerId,
+              checkId: row.checkId,
+              recheckCycle: `${row.recheckDate}:${row.reviewedAt?.toISOString() ?? ''}`,
+            },
           },
           tx,
         );
@@ -244,7 +249,7 @@ export class VerificationService {
       const draft = await this.repository.ensureCheck(ref.workerId, checkType, tx);
       const check = (await this.repository.lockCheck(draft.id, tx))!;
       this.assertNotDisqualified(check);
-      if (!EDITABLE.has(effectiveStatus(check))) {
+      if (!(await this.canEditDocuments(check, tx))) {
         throw this.notEditable();
       }
       if (
@@ -351,7 +356,7 @@ export class VerificationService {
       const contentSha256 = createHash('sha256').update(object.bytes).digest('hex');
       await this.repository.transaction(async (tx) => {
         const locked = (await this.repository.lockCheck(check.id, tx))!;
-        if (!EDITABLE.has(effectiveStatus(locked))) {
+        if (!(await this.canEditDocuments(locked, tx))) {
           throw this.notEditable();
         }
         const current = (await this.repository.findDocument(document.id, tx))!;
@@ -390,7 +395,8 @@ export class VerificationService {
       const draft = await this.repository.ensureCheck(ref.workerId, checkType, tx);
       const check = (await this.repository.lockCheck(draft.id, tx))!;
       const current = effectiveStatus(check);
-      if (current === 'SUBMITTED' || current === 'IN_REVIEW') {
+      const recheckSubmission = current === 'IN_REVIEW' && (await this.canEditDocuments(check, tx));
+      if (current === 'SUBMITTED' || (current === 'IN_REVIEW' && !recheckSubmission)) {
         return;
       }
       this.assertNotDisqualified(check);
@@ -402,8 +408,9 @@ export class VerificationService {
         );
       }
       const missing: string[] = [];
+      const newDocuments = await this.repository.countUploadedOpenDocuments(check.id, tx);
       if (DOCUMENT_CHECKS.has(checkType)) {
-        if ((await this.repository.countUploadedOpenDocuments(check.id, tx)) === 0) {
+        if (newDocuments === 0) {
           missing.push('document');
         }
       } else if (checkType === 'EMERGENCY_CONTACT' && !evidence.hasEmergencyContact) {
@@ -468,9 +475,19 @@ export class VerificationService {
       if (adminIds.length > 0) {
         await this.outbox.notify(
           {
-            event: NotificationEvent.DOCUMENTS_SUBMITTED,
+            event:
+              newDocuments > 0
+                ? NotificationEvent.DOCUMENTS_SUBMITTED
+                : NotificationEvent.CHECK_SUBMITTED,
             recipients: adminIds,
-            params: { workerId: ref.workerId, checkType },
+            params: {
+              workerId: ref.workerId,
+              checkType,
+              checkId: check.id,
+              ...(newDocuments > 0
+                ? { submissionType: current === 'NOT_SUBMITTED' ? 'INITIAL' : 'RESUBMISSION' }
+                : {}),
+            },
           },
           tx,
         );
@@ -1688,6 +1705,18 @@ export class VerificationService {
         HttpStatus.CONFLICT,
       );
     }
+  }
+
+  private async canEditDocuments(
+    check: CheckRecord,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    if (EDITABLE.has(effectiveStatus(check))) return true;
+    return (
+      check.status === 'IN_REVIEW' &&
+      check.reviewerUserId === null &&
+      (await this.repository.hasOpenRecheckRequest(check.id, tx))
+    );
   }
 
   private levelOf(required: CheckType[], checks: CheckRecord[], today: string): VerificationLevel {

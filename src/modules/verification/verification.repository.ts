@@ -151,11 +151,28 @@ export class VerificationRepository {
   claimRecheckDue(
     limit: number,
     tx: Prisma.TransactionClient,
-  ): Promise<Array<{ checkId: string; checkType: CheckType; userId: string }>> {
+  ): Promise<
+    Array<{
+      checkId: string;
+      checkType: CheckType;
+      userId: string;
+      workerId: string;
+      recheckDate: string;
+      reviewedAt: Date | null;
+    }>
+  > {
     return tx.$queryRaw<
-      Array<{ checkId: string; checkType: CheckType; userId: string }>
+      Array<{
+        checkId: string;
+        checkType: CheckType;
+        userId: string;
+        workerId: string;
+        recheckDate: string;
+        reviewedAt: Date | null;
+      }>
     >(Prisma.sql`
-      SELECT vc.id AS "checkId", vc.check_type::text AS "checkType", wp.user_id AS "userId"
+      SELECT vc.id AS "checkId", vc.check_type::text AS "checkType", wp.user_id AS "userId",
+        vc.worker_id AS "workerId", to_char(vc.recheck_at, 'YYYY-MM-DD') AS "recheckDate", vc.reviewed_at AS "reviewedAt"
       FROM worker_verification_checks vc
       JOIN worker_profiles wp ON wp.id = vc.worker_id
       WHERE vc.status = 'APPROVED' AND vc.recheck_at IS NOT NULL
@@ -204,6 +221,8 @@ export class VerificationRepository {
             : data.recheckAt === null
               ? null
               : new Date(`${data.recheckAt}T00:00:00.000Z`),
+        // A new approval starts a new reminder cycle even when its expiry date is unchanged.
+        recheckNotifiedFor: data.status === 'APPROVED' ? null : undefined,
       },
     });
   }
@@ -243,6 +262,16 @@ export class VerificationRepository {
       remarks: r.remarks,
       createdAt: r.createdAt,
     }));
+  }
+
+  /** Only the latest explicit APPROVED -> IN_REVIEW event opens replacement uploads; ordinary reviews never do. */
+  async hasOpenRecheckRequest(checkId: string, tx: Prisma.TransactionClient): Promise<boolean> {
+    const latest = await tx.workerVerificationEvent.findFirst({
+      where: { checkId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { fromStatus: true, toStatus: true },
+    });
+    return latest?.fromStatus === 'APPROVED' && latest.toStatus === 'IN_REVIEW';
   }
 
   async queue(
@@ -345,7 +374,13 @@ export class VerificationRepository {
 
   countUploadedOpenDocuments(checkId: string, tx: Prisma.TransactionClient): Promise<number> {
     return tx.verificationDocument.count({
-      where: { checkId, submittedAt: null, status: 'UPLOADED' },
+      where: {
+        checkId,
+        submittedAt: null,
+        status: 'UPLOADED',
+        uploadedAt: { not: null },
+        purgedAt: null,
+      },
     });
   }
 
@@ -386,7 +421,13 @@ export class VerificationRepository {
 
   async stampSubmitted(checkId: string, at: Date, tx: Prisma.TransactionClient): Promise<void> {
     await tx.verificationDocument.updateMany({
-      where: { checkId, submittedAt: null, status: 'UPLOADED' },
+      where: {
+        checkId,
+        submittedAt: null,
+        status: 'UPLOADED',
+        uploadedAt: { not: null },
+        purgedAt: null,
+      },
       data: { submittedAt: at },
     });
   }

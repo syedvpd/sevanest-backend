@@ -80,7 +80,7 @@ export class WorkerVerificationController {
   @ApiOperation({
     summary: 'Ask for a short-lived upload link for a document of one check',
     description:
-      'Upload the file to the returned URL with HTTP PUT, then confirm it. Needs a submitted profile. 422 DOCUMENT_TYPE_NOT_ALLOWED, 413 when too large, 409 CHECK_NOT_EDITABLE while the check is in review or approved, 503 when storage is not configured.',
+      'Upload the file to the returned URL with HTTP PUT, then confirm it. Needs a submitted profile. An explicit admin recheck permits replacement uploads while the check is unclaimed; ordinary active reviews and non-expired approvals remain protected (409 CHECK_NOT_EDITABLE). 422 DOCUMENT_TYPE_NOT_ALLOWED, 413 when too large, 503 when storage is not configured.',
   })
   requestUpload(
     @Param('checkType', new ParseEnumPipe(CHECK_TYPES)) checkType: CheckType,
@@ -111,7 +111,7 @@ export class WorkerVerificationController {
   @ApiOperation({
     summary: 'Submit one check for review',
     description:
-      'Identity, address and police checks need an uploaded document; emergency-contact and previous-employment checks need that data in my profile (422 CHECK_INCOMPLETE otherwise). Optional body: documentNumber (only the last four characters are kept) and expiresOn (a future date; required later for licence and police clearance). Repeating while it waits for review changes nothing; 409 CHECK_ALREADY_APPROVED once approved; 409 CHECK_DISQUALIFIED after a disqualifying rejection.',
+      'Document-backed checks require newly confirmed, unsubmitted documents; emergency-contact and previous-employment checks require profile evidence (422 CHECK_INCOMPLETE otherwise). An explicit unclaimed recheck accepts replacement documents and resubmits to SUBMITTED. Staff receive DOCUMENTS_SUBMITTED only when new documents are submitted, otherwise CHECK_SUBMITTED. Optional body: documentNumber (last four characters kept), expiresOn. Repeating while waiting for review changes nothing; 409 CHECK_ALREADY_APPROVED for a current approval; 409 CHECK_DISQUALIFIED after terminal rejection.',
   })
   submit(
     @Param('checkType', new ParseEnumPipe(CHECK_TYPES)) checkType: CheckType,
@@ -335,6 +335,8 @@ export class AdminVerificationController {
   @ApiOperation({
     summary:
       'Re-verify an approved check (APPROVED back to IN_REVIEW; the worker stops counting as verified at once)',
+    description:
+      'Opens replacement uploads while the explicitly rechecked check remains unclaimed. Requesting re-verification alone emits no document-submission notification. The worker confirms replacement documents and submits the check back to SUBMITTED; a claimed ordinary review remains immutable to the worker.',
   })
   async recheck(
     @Param('checkId', ParseUUIDPipe) checkId: string,

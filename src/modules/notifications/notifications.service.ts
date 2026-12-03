@@ -106,6 +106,8 @@ const ENTITY_ROUTES: Record<string, { param: string; type: string }> = {
   WORKER_REGISTERED: { param: 'workerId', type: 'worker' },
   WORKER_APPLICATION_SUBMITTED: { param: 'workerId', type: 'worker' },
   DOCUMENTS_SUBMITTED: { param: 'workerId', type: 'verification' },
+  CHECK_SUBMITTED: { param: 'workerId', type: 'verification' },
+  RECHECK_DUE: { param: 'workerId', type: 'verification' },
   TICKET_CREATED: { param: 'ticketId', type: 'ticket' },
 };
 
@@ -127,6 +129,44 @@ export function routeFor(
 
 export function render(text: string, params: Record<string, string>): string {
   return text.replace(PLACEHOLDER, (_all, name: string) => params[name] ?? '');
+}
+
+/** Logical reminder identity survives duplicate outbox rows; other events keep their existing identity. */
+export function notificationDedupeKey(
+  eventId: string,
+  event: string,
+  params: Record<string, string>,
+  recipientId: string,
+  channel: string,
+): string {
+  if (event === 'RECHECK_DUE' && params.workerId && params.checkId && params.recheckCycle) {
+    return `recheck:${params.workerId}:${params.checkId}:${params.recheckCycle}:${recipientId}:${channel}`;
+  }
+  return `${eventId}:${recipientId}:${channel}`;
+}
+
+/** Correct audience-specific reminder copy and genuine replacement-document copy at display/delivery time. */
+export function notificationContent(
+  template: Pick<TemplateRecord, 'title' | 'body'> | null,
+  event: string,
+  params: Record<string, string>,
+): { title: string | null; body: string } {
+  if (event === 'RECHECK_DUE' && params.audience === 'ADMIN') {
+    return {
+      title: 'Worker verification re-check due',
+      body: `A worker's ${params.checkType} verification is due for a re-check.`,
+    };
+  }
+  if (event === 'DOCUMENTS_SUBMITTED' && params.submissionType === 'RESUBMISSION') {
+    return {
+      title: 'Updated verification documents submitted',
+      body: `Updated documents were submitted for ${params.checkType} verification.`,
+    };
+  }
+  return {
+    title: template?.title ? render(template.title, params) : null,
+    body: template ? render(template.body, params) : '',
+  };
 }
 
 /**
@@ -257,8 +297,17 @@ export class NotificationsService implements OnModuleInit {
             eventCode: payload.event,
             channel: template.channel,
             templateId: template.id,
-            params: payload.params,
-            dedupeKey: `${event.id}:${recipientUserId}:${template.channel}`,
+            params:
+              payload.event === 'RECHECK_DUE'
+                ? { ...payload.params, audience: isStaff ? 'ADMIN' : 'WORKER' }
+                : payload.params,
+            dedupeKey: notificationDedupeKey(
+              event.id,
+              payload.event,
+              payload.params,
+              recipientUserId,
+              template.channel,
+            ),
             delivered: inApp,
           },
           tx,
@@ -369,8 +418,9 @@ export class NotificationsService implements OnModuleInit {
     ]);
     if (!user || user.status !== 'ACTIVE') return { kind: 'skip', reason: 'RECIPIENT_INACTIVE' };
     if (!template || !template.isActive) return { kind: 'skip', reason: 'TEMPLATE_INACTIVE' };
-    const text = render(template.body, notification.params);
-    const title = render(template.title ?? '', notification.params);
+    const content = notificationContent(template, notification.eventCode, notification.params);
+    const text = content.body;
+    const title = content.title ?? '';
     if (notification.channel === 'EMAIL') {
       // DEC-17: only to an address on file and only for users who did not opt out.
       const target = await this.repository.emailTarget(user.id);
@@ -655,8 +705,7 @@ export class NotificationsService implements OnModuleInit {
       data: items.map((n) => ({
         id: n.id,
         event: n.eventCode,
-        title: n.template?.title ? render(n.template.title, n.params) : null,
-        body: n.template ? render(n.template.body, n.params) : '',
+        ...notificationContent(n.template, n.eventCode, n.params),
         route: routeFor(n.params, n.eventCode),
         readAt: n.readAt,
         createdAt: n.createdAt,

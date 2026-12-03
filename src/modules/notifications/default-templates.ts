@@ -190,6 +190,11 @@ export const DEFAULT_IN_APP_TEMPLATES: ReadonlyArray<{
     body: 'A worker profile was submitted for verification.',
   },
   {
+    event: 'CHECK_SUBMITTED',
+    title: 'Verification check submitted',
+    body: 'A {{checkType}} verification check was submitted for review.',
+  },
+  {
     event: 'DOCUMENTS_SUBMITTED',
     title: 'Verification documents submitted',
     body: 'New documents were submitted for {{checkType}} verification.',
