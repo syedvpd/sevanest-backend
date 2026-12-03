@@ -6,11 +6,18 @@ import type { NotificationEventCode } from '../../common/outbox/notification-eve
  * business to review (FRD leaves message wording open) - not approved copy. IN_APP is the one channel that needs no external provider.
  * Placeholders must be ones the event provides (checked by a unit test).
  */
+export const RECHECK_REQUEST_TEMPLATE = {
+  event: 'VERIFICATION_RECHECK_REQUESTED',
+  title: 'Document Re-verification Required',
+  body: 'Your {{documentName}} requires re-verification. Please review the request. Admin remarks: {{remarks}}',
+} as const;
+
 export const DEFAULT_IN_APP_TEMPLATES: ReadonlyArray<{
   event: NotificationEventCode;
   title: string;
   body: string;
 }> = [
+  RECHECK_REQUEST_TEMPLATE,
   {
     event: 'JOB_OPPORTUNITY',
     title: 'New job opportunity',
@@ -215,6 +222,7 @@ export const DEFAULT_PUSH_TEMPLATES: ReadonlyArray<{
   title: string;
   body: string;
 }> = [
+  RECHECK_REQUEST_TEMPLATE,
   {
     event: 'JOB_OPPORTUNITY',
     title: 'New job opportunity',

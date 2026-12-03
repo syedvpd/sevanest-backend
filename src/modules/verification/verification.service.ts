@@ -1515,6 +1515,23 @@ export class VerificationService {
         },
         tx,
       );
+      if (rule.action === 'verification.recheck') {
+        const worker = await this.workers.requireRefById(check.workerId);
+        await this.outbox.notify(
+          {
+            event: NotificationEvent.VERIFICATION_RECHECK_REQUESTED,
+            recipients: [worker.userId],
+            params: {
+              workerId: check.workerId,
+              checkId: check.id,
+              checkType: check.checkType,
+              documentName: check.checkType.toLowerCase().replaceAll('_', ' '),
+              remarks: rule.remarks ?? '',
+            },
+          },
+          tx,
+        );
+      }
       if (rule.notifyWorker !== false && (rule.to === 'APPROVED' || rule.to === 'REJECTED')) {
         const worker = await this.workers.requireRefById(check.workerId);
         await this.outbox.notify(
@@ -1766,13 +1783,26 @@ export class VerificationService {
     checks: CheckRecord[],
     documents: DocumentRecord[],
     today: string,
+    events: EventRecord[],
   ): CheckView[] {
     const byType = new Map(checks.map((c) => [c.checkType, c]));
+    const latest = new Map(events.map((event) => [event.checkId, event]));
     return CHECK_TYPES.map((checkType) => {
       const check = byType.get(checkType);
+      const event = check && latest.get(check.id);
+      const requestedAt =
+        check?.status === 'IN_REVIEW' &&
+        !check.reviewerUserId &&
+        event?.fromStatus === 'APPROVED' &&
+        event.toStatus === 'IN_REVIEW'
+          ? event.createdAt
+          : null;
       const code = check?.status === 'REJECTED' ? (check.rejectionCode ?? null) : null;
       return {
         checkType,
+        checkId: check?.id ?? null,
+        isRecheckRequested: requestedAt !== null,
+        recheckRequestedAt: requestedAt,
         status: effectiveStatus(check, today),
         required: required.includes(checkType),
         submittedAt: check?.submittedAt ?? null,
@@ -1813,7 +1843,11 @@ export class VerificationService {
       this.workers.requireRefById(workerId),
     ]);
     const required = await this.effectiveRequirementsForWorker(workerId, baseRequired);
-    const documents = await this.repository.listDocuments(checks.map((c) => c.id));
+    const pending = checks.filter((c) => c.status === 'IN_REVIEW' && !c.reviewerUserId);
+    const [documents, events] = await Promise.all([
+      this.repository.listDocuments(checks.map((c) => c.id)),
+      pending.length ? this.repository.listEvents(pending.map((c) => c.id)) : [],
+    ]);
     const level = this.levelOf(required, checks, today);
     return {
       applicationReference: ref.applicationReference,
@@ -1827,7 +1861,7 @@ export class VerificationService {
       }),
       level,
       requiredChecks: required,
-      checks: this.checkViews(required, checks, documents, today),
+      checks: this.checkViews(required, checks, documents, today, events),
       applicationRejection: ref.applicationRejection ?? null,
     };
   }
@@ -1845,7 +1879,7 @@ export class VerificationService {
       this.repository.listEvents(checks.map((c) => c.id)),
       this.repository.listNotes(checks.map((c) => c.id)),
     ]);
-    const views = this.checkViews(required, checks, documents, today);
+    const views = this.checkViews(required, checks, documents, today, events);
     const byType = new Map(checks.map((c) => [c.checkType, c]));
     const eventsByCheck = new Map<string, EventRecord[]>();
     for (const e of events) {

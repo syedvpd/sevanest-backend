@@ -282,6 +282,9 @@ export class DocumentView {
 }
 
 export class CheckView {
+  @ApiProperty({ nullable: true, type: String }) checkId!: string | null;
+  @ApiProperty() isRecheckRequested!: boolean;
+  @ApiProperty({ nullable: true, type: Date }) recheckRequestedAt!: Date | null;
   @ApiProperty({ enum: CHECK_TYPES }) checkType!: CheckType;
   @ApiProperty({
     enum: REJECTION_CODES,
@@ -494,7 +497,7 @@ export class AdminCheckView extends CheckView {
   @ApiProperty({ enum: ['OVERDUE', 'STALLED_CLAIM'], isArray: true }) slaFlags!: SlaFlag[];
   @ApiProperty({ nullable: true, type: Date }) decidedAt!: Date | null;
   @ApiProperty({ type: [AdminDocumentView] }) declare documents: AdminDocumentView[];
-  @ApiProperty() checkId!: string;
+  @ApiProperty({ type: String }) declare checkId: string;
   @ApiProperty({ nullable: true, type: String }) reviewerUserId!: string | null;
   @ApiProperty({ nullable: true, type: Date }) claimedAt!: Date | null;
   @ApiProperty({ type: [EventView], description: 'Full history, oldest first.' })

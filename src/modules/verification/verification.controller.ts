@@ -336,7 +336,7 @@ export class AdminVerificationController {
     summary:
       'Re-verify an approved check (APPROVED back to IN_REVIEW; the worker stops counting as verified at once)',
     description:
-      'Opens replacement uploads while the explicitly rechecked check remains unclaimed. Requesting re-verification alone emits no document-submission notification. The worker confirms replacement documents and submits the check back to SUBMITTED; a claimed ordinary review remains immutable to the worker.',
+      'Opens replacement uploads while the explicitly rechecked check remains unclaimed. The worker receives VERIFICATION_RECHECK_REQUESTED in the inbox and via configured push delivery, routed to the check ID. The worker confirms replacement documents and submits the check back to SUBMITTED; a claimed ordinary review remains immutable to the worker.',
   })
   async recheck(
     @Param('checkId', ParseUUIDPipe) checkId: string,

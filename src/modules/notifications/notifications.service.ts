@@ -13,7 +13,7 @@ import {
   NotificationOutboxPayload,
 } from '../../common/outbox/notification-events';
 import { OutboxService } from '../../common/outbox/outbox.service';
-import { DEFAULT_IN_APP_TEMPLATES } from './default-templates';
+import { DEFAULT_IN_APP_TEMPLATES, RECHECK_REQUEST_TEMPLATE } from './default-templates';
 import { Page, skipFor } from '../../common/pagination/pagination';
 import { ProviderError } from '../../integrations/provider-error';
 import {
@@ -107,6 +107,7 @@ const ENTITY_ROUTES: Record<string, { param: string; type: string }> = {
   WORKER_APPLICATION_SUBMITTED: { param: 'workerId', type: 'worker' },
   DOCUMENTS_SUBMITTED: { param: 'workerId', type: 'verification' },
   CHECK_SUBMITTED: { param: 'workerId', type: 'verification' },
+  VERIFICATION_RECHECK_REQUESTED: { param: 'checkId', type: 'verification' },
   RECHECK_DUE: { param: 'workerId', type: 'verification' },
   TICKET_CREATED: { param: 'ticketId', type: 'ticket' },
 };
@@ -223,6 +224,16 @@ export class NotificationsService implements OnModuleInit {
         created++;
       }
     }
+    if (
+      await this.repository.upsertDefaultTemplate({
+        eventCode: RECHECK_REQUEST_TEMPLATE.event,
+        channel: 'PUSH',
+        language: DEFAULT_LANGUAGE,
+        title: RECHECK_REQUEST_TEMPLATE.title,
+        body: RECHECK_REQUEST_TEMPLATE.body,
+      })
+    )
+      created++;
     return created;
   }
 
@@ -494,8 +505,20 @@ export class NotificationsService implements OnModuleInit {
     const data: Record<string, string> = {
       notificationId: notification.id,
       event: notification.eventCode,
+      ...(notification.eventCode === 'VERIFICATION_RECHECK_REQUESTED'
+        ? { checkId: notification.params.checkId, checkType: notification.params.checkType }
+        : {}),
       ...(route ? { routeType: route.type, routeId: route.id } : {}),
     };
+    if (notification.eventCode === 'VERIFICATION_RECHECK_REQUESTED') {
+      const remarks = notification.params.remarks;
+      // Full remarks are available in the inbox. Duplicate them in push data only when
+      // the rendered message leaves room within the FCM payload limit.
+      const bytes = Buffer.byteLength(
+        JSON.stringify({ title: target.title, body: target.text, data: { ...data, remarks } }),
+      );
+      if (bytes <= 3500) data.remarks = remarks;
+    }
     let delivered: string | null = null;
     let failure: Error | null = null;
     for (const deviceToken of target.tokens) {

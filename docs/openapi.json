@@ -30403,7 +30403,7 @@
         "tags": [
           "Admin - Verification"
         ],
-        "description": "Opens replacement uploads while the explicitly rechecked check remains unclaimed. Requesting re-verification alone emits no document-submission notification. The worker confirms replacement documents and submits the check back to SUBMITTED; a claimed ordinary review remains immutable to the worker."
+        "description": "Opens replacement uploads while the explicitly rechecked check remains unclaimed. The worker receives VERIFICATION_RECHECK_REQUESTED in the inbox and via configured push delivery, routed to the check ID. The worker confirms replacement documents and submits the check back to SUBMITTED; a claimed ordinary review remains immutable to the worker."
       }
     },
     "/admin/verification/documents/{documentId}/link": {
@@ -48606,6 +48606,18 @@
             "items": {
               "$ref": "#/components/schemas/DocumentView"
             }
+          },
+          "isRecheckRequested": {
+            "type": "boolean"
+          },
+          "recheckRequestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "checkId": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -48621,7 +48633,10 @@
           "reviewedAt",
           "remarks",
           "recheckAt",
-          "documents"
+          "documents",
+          "isRecheckRequested",
+          "recheckRequestedAt",
+          "checkId"
         ]
       },
       "WorkerVerificationResponse": {
@@ -48974,6 +48989,14 @@
             "items": {
               "$ref": "#/components/schemas/EventView"
             }
+          },
+          "isRecheckRequested": {
+            "type": "boolean"
+          },
+          "recheckRequestedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "required": [
@@ -48999,7 +49022,9 @@
           "checkId",
           "reviewerUserId",
           "claimedAt",
-          "history"
+          "history",
+          "isRecheckRequested",
+          "recheckRequestedAt"
         ]
       },
       "AdminWorkerVerificationResponse": {

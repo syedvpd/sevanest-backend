@@ -14,7 +14,12 @@ import { VerificationService } from '../../src/modules/verification/verification
 import { OutboxService } from '../../src/common/outbox/outbox.service';
 import { UsersRepository } from '../../src/modules/users/users.repository';
 import { SAMPLE_PNG } from '../support/images';
-import { DEFAULT_IN_APP_TEMPLATES } from '../../src/modules/notifications/default-templates';
+import { PUSH_PROVIDER } from '../../src/integrations/notifications/notification-providers.interface';
+import { InMemoryPushProvider } from '../../src/integrations/notifications/messaging-providers';
+import {
+  DEFAULT_IN_APP_TEMPLATES,
+  RECHECK_REQUEST_TEMPLATE,
+} from '../../src/modules/notifications/default-templates';
 
 describe('Verification notification generation and document re-verification', () => {
   let api: ApiApp;
@@ -53,10 +58,18 @@ describe('Verification notification generation and document re-verification', ()
         return found.filter((id) => [admin.userId, executive.userId, support.userId].includes(id));
       });
     // Own only the templates this suite exercises; do not seed unrelated events into another suite's fixture.
-    for (const t of DEFAULT_IN_APP_TEMPLATES.filter((t) =>
-      ['CHECK_SUBMITTED', 'DOCUMENTS_SUBMITTED', 'RECHECK_DUE'].includes(t.event),
-    )) {
-      const key = { eventCode: t.event, channel: 'IN_APP' as const, language: 'en' };
+    for (const t of [
+      ...DEFAULT_IN_APP_TEMPLATES.filter((t) =>
+        [
+          'CHECK_SUBMITTED',
+          'DOCUMENTS_SUBMITTED',
+          'RECHECK_DUE',
+          'VERIFICATION_RECHECK_REQUESTED',
+        ].includes(t.event),
+      ).map((t) => ({ ...t, channel: 'IN_APP' as const })),
+      { ...RECHECK_REQUEST_TEMPLATE, channel: 'PUSH' as const },
+    ]) {
+      const key = { eventCode: t.event, channel: t.channel, language: 'en' };
       const existing = await api.prisma.notificationTemplate.findUnique({
         where: { eventCode_channel_language: key },
       });
@@ -158,6 +171,56 @@ describe('Verification notification generation and document re-verification', ()
     await as(api, admin)
       .post(`${A}/${checkId}/recheck`, { remarks: 'Upload a current identity document' })
       .expect(200);
+    await as(api, w)
+      .put('/api/v1/auth/device-token', { token: 'fcm-' + w.workerId, platform: 'ANDROID' })
+      .expect(204);
+    await dispatch();
+    const workerInbox = await as(api, w).get('/api/v1/notifications').expect(200);
+    expect(workerInbox.body.data).toContainEqual(
+      expect.objectContaining({
+        event: 'VERIFICATION_RECHECK_REQUESTED',
+        route: { type: 'verification', id: checkId },
+        body: expect.stringContaining('Upload a current identity document'),
+      }),
+    );
+    const push = await api.prisma.notification.findFirstOrThrow({
+      where: {
+        recipientUserId: w.userId,
+        eventCode: 'VERIFICATION_RECHECK_REQUESTED',
+        channel: 'PUSH',
+      },
+    });
+    expect(await api.app.get(NotificationsService).deliver(push.id)).toBe('SENT');
+    expect(api.app.get<InMemoryPushProvider>(PUSH_PROVIDER).sent).toContainEqual(
+      expect.objectContaining({
+        to: 'fcm-' + w.workerId,
+        data: expect.objectContaining({
+          checkId,
+          checkType: 'IDENTITY',
+          routeId: checkId,
+          remarks: 'Upload a current identity document',
+        }),
+      }),
+    );
+    const workerView = await as(api, w).get(V).expect(200);
+    expect(workerView.body.checks).toContainEqual(
+      expect.objectContaining({
+        checkType: 'IDENTITY',
+        checkId,
+        isRecheckRequested: true,
+        recheckRequestedAt: expect.any(String),
+      }),
+    );
+    expect(await events(w.workerId)).toContainEqual(
+      expect.objectContaining({
+        event: 'VERIFICATION_RECHECK_REQUESTED',
+        params: expect.objectContaining({
+          checkId,
+          checkType: 'IDENTITY',
+          remarks: 'Upload a current identity document',
+        }),
+      }),
+    );
     expect(
       (await events(w.workerId)).filter((e) => e.event === 'DOCUMENTS_SUBMITTED'),
     ).toHaveLength(before);
@@ -198,6 +261,27 @@ describe('Verification notification generation and document re-verification', ()
           route: { type: 'verification', id: w.workerId },
         }),
       ]),
+    );
+  });
+
+  it('keeps an activated worker ACTIVE when an optional document requires re-verification', async () => {
+    const w = await subject();
+    await approveCheck(api, admin, w, 'IDENTITY');
+    const optional = await approveCheck(api, admin, w, 'ADDRESS');
+    const workerPath = '/api/v1/admin/workers/' + w.workerId;
+    await as(api, admin)
+      .post(workerPath + '/verification/sign-off')
+      .expect(200);
+    await as(api, admin)
+      .post(workerPath + '/activate')
+      .expect(200);
+    await as(api, admin)
+      .post(A + '/' + optional + '/recheck', { remarks: 'Replace address document' })
+      .expect(200);
+    const view = await as(api, w).get(V).expect(200);
+    expect(view.body.applicationStatus).toBe('ACTIVE');
+    expect(view.body.checks).toContainEqual(
+      expect.objectContaining({ checkId: optional, isRecheckRequested: true }),
     );
   });
 

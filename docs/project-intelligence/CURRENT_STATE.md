@@ -1,5 +1,12 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-03 Worker App post-approval recheck notifications
+
+The original worker API omitted the check identifier and explicit recheck fields. Before implementation, `node tmp/notifications-delivery-db.cjs integration test/integration/verification.notifications.int-spec.ts --testNamePattern "allows replacement"` failed on the missing fields (1 failed, 13 skipped). VerificationService.transition previously emitted decision notifications only on APPROVED and REJECTED. Explicit admin rechecks now enqueue VERIFICATION_RECHECK_REQUESTED for the owning worker in the status transaction. Default IN_APP and PUSH templates, check-specific navigation and mobile response fields support replacement uploads. The open indicator follows the latest explicit transition and clears on claim or resubmission. No new migration. ACTIVE access follows existing D-90 eligibility. Rechecking an optional document on an otherwise eligible worker preserves ACTIVE. A required check still needs approval for live matching.
+
+Evidence: `npm run typecheck`, `npm run lint`, `npm run build` exited 0. Focused Jest verification/route/FCM unit suites 72/72, e2e 29/29. Real local PostgreSQL/Redis using `node tmp/notifications-delivery-db.cjs integration test/integration/verification.notifications.int-spec.ts test/integration/verification.decisions.int-spec.ts`: 31/31. Final notification suite after the structured remarks addition: 15/15. The initial integration fixture expected HTTP 200 for device-token registration; corrected it to the existing 204 contract. Tests exercised inbox text, check route, memory push delivery, replacement submission and optional-check ACTIVE preservation. NOT verified: full unit/integration suites for this revision, live Firebase/device delivery, deployment, or mobile UI. Existing BUG-24 live-grant and BUG-32 presentation questions remain open.
+
+
 ## 2026-12-03 Verification Notification Generation and Re-verification Upload Corrections (D-112)
 
 - User requirement: prevent false DOCUMENTS_SUBMITTED for non-document checks; distinguish genuine updated-document submissions; deduplicate RECHECK_DUE per recipient/worker/check/cycle; correct executive copy/navigation; permit explicit re-verification replacement uploads while protecting ordinary active reviews. Report: `docs/qa/verification-notification-corrections-2026-12-03.md`.

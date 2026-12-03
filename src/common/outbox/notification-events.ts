@@ -16,6 +16,7 @@ export const NotificationEvent = {
   /** Worker: this booking closed while the customer starts another matching attempt. */
   FIND_ANOTHER_WORKER: 'FIND_ANOTHER_WORKER',
   TICKET_UPDATE: 'TICKET_UPDATE',
+  VERIFICATION_RECHECK_REQUESTED: 'VERIFICATION_RECHECK_REQUESTED',
   RECHECK_DUE: 'RECHECK_DUE',
   /** Worker: the final verification sign-off was given (D-90). */
   WORKER_VERIFIED: 'WORKER_VERIFIED',
@@ -89,6 +90,7 @@ export const EVENT_PARAMS: Record<NotificationEventCode, readonly string[]> = {
   REPLACEMENT_UPDATE: ['bookingId', 'replacementId', 'status'],
   FIND_ANOTHER_WORKER: ['bookingId', 'successorBookingId'],
   TICKET_UPDATE: ['ticketId', 'status'],
+  VERIFICATION_RECHECK_REQUESTED: ['checkId', 'checkType', 'workerId', 'documentName', 'remarks'],
   RECHECK_DUE: ['checkType', 'workerId', 'checkId', 'recheckCycle', 'audience'],
   PAYMENT_UNDER_REVIEW: ['bookingId', 'paymentId'],
   PAYMENT_REFUND_INITIATED: ['bookingId', 'paymentId'],
