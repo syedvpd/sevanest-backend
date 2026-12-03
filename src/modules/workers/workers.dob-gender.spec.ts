@@ -33,6 +33,7 @@ describe('Worker DOB and Gender Registration & Profile Fields', () => {
     onboardingStatus: 'DRAFT',
     submittedAt: null,
     applicationReference: null,
+    applicationRejection: null,
     signedOffAt: null,
     activatedAt: null,
     experienceMonths: 24,

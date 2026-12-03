@@ -33,6 +33,7 @@ describe('Worker iOS Bugs — Address, Per-Service Experience, Profile & Email (
     onboardingStatus: 'DRAFT',
     submittedAt: null,
     applicationReference: null,
+    applicationRejection: null,
     signedOffAt: null,
     activatedAt: null,
     experienceMonths: null,

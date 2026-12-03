@@ -52,6 +52,16 @@ export const DEFAULT_IN_APP_TEMPLATES: ReadonlyArray<{
     body: 'We received a payment for a booking that can no longer go ahead. Our team is reviewing it and will contact you.',
   },
   {
+    event: 'WORKER_APPLICATION_REJECTED',
+    title: 'Application rejected',
+    body: 'Your application {{applicationReference}} was rejected. Open verification to see the reason.',
+  },
+  {
+    event: 'WORKER_APPLICATION_RECONSIDERED',
+    title: 'Application reopened',
+    body: 'Your application {{applicationReference}} was reopened for verification.',
+  },
+  {
     event: 'VERIFICATION_APPROVED',
     title: 'Verification approved',
     body: 'Your {{checkType}} verification was approved.',

@@ -17,6 +17,8 @@ const PROFILE_SELECT = {
   onboardingStatus: true,
   submittedAt: true,
   applicationReference: true,
+  applicationRejectedAt: true,
+  applicationRejectionReason: true,
   verificationSignedOffAt: true,
   activatedAt: true,
   experienceMonths: true,
@@ -55,6 +57,7 @@ export interface WorkerRecord {
   submittedAt: Date | null;
   /** SEVA + 8 digits, stamped at submission (D-90). */
   applicationReference: string | null;
+  applicationRejection: { rejectedAt: Date; reason: string } | null;
   signedOffAt: Date | null;
   activatedAt: Date | null;
   experienceMonths: number | null;
@@ -88,6 +91,10 @@ function toRecord(row: ProfileRow): WorkerRecord {
     onboardingStatus: row.onboardingStatus,
     submittedAt: row.submittedAt,
     applicationReference: row.applicationReference,
+    applicationRejection:
+      row.applicationRejectedAt && row.applicationRejectionReason
+        ? { rejectedAt: row.applicationRejectedAt, reason: row.applicationRejectionReason }
+        : null,
     signedOffAt: row.verificationSignedOffAt,
     activatedAt: row.activatedAt,
     experienceMonths: row.experienceMonths,
@@ -407,6 +414,32 @@ export class WorkersRepository {
       Prisma.sql`SELECT count(*)::int AS n FROM worker_preferred_areas WHERE worker_id = ${id}::uuid`,
     );
     return rows[0]?.n ?? 0;
+  }
+
+  /** D-111: update the current application decision and append its history under the profile lock. */
+  async recordApplicationDecision(
+    workerId: string,
+    decision: {
+      action: 'REJECT' | 'RECONSIDER';
+      reason: string;
+      previousStatus: string;
+      newStatus: string;
+      actorUserId: string;
+    },
+    tx: Prisma.TransactionClient,
+  ): Promise<{ id: string; createdAt: Date }> {
+    const now = new Date();
+    await tx.workerProfile.update({
+      where: { id: workerId },
+      data: {
+        applicationRejectedAt: decision.action === 'REJECT' ? now : null,
+        applicationRejectionReason: decision.action === 'REJECT' ? decision.reason : null,
+      },
+    });
+    const event = await tx.workerApplicationDecision.create({
+      data: { workerId, ...decision, createdAt: now },
+    });
+    return { id: event.id, createdAt: event.createdAt };
   }
 
   /** Stamps the final sign-off once (D-90). false = it was already stamped. Call under lock(). */

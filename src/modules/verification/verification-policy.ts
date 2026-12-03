@@ -117,8 +117,10 @@ export function deriveApplicationStatus(input: {
   fullyVerified: boolean;
   signedOffAt: Date | null;
   activatedAt: Date | null;
+  applicationRejected?: boolean;
 }): ApplicationStatusValue {
   if (!input.submitted) return 'DRAFT';
+  if (input.applicationRejected) return 'REJECTED';
   if (input.disqualified) return 'REJECTED';
   if (input.fullyVerified && input.signedOffAt) return input.activatedAt ? 'ACTIVE' : 'VERIFIED';
   if (input.anyRejected) return 'ACTION_REQUIRED';

@@ -50,44 +50,45 @@ model User {
   customerProfile           CustomerProfile?
   workerProfile             WorkerProfile?
   adminProfile              AdminProfile?
-  verificationReviews       WorkerVerificationCheck[]  @relation("VerificationReviewer")
-  verificationEvents        WorkerVerificationEvent[]  @relation("VerificationEventActor")
-  verificationNotes         WorkerVerificationNote[]   @relation("VerificationNoteAuthor")
-  workersSignedOff          WorkerProfile[]            @relation("WorkerSignedOffBy")
-  workersActivated          WorkerProfile[]            @relation("WorkerActivatedBy")
-  customerPhotos            CustomerProfilePhoto[]     @relation("CustomerPhotos")
-  bookings                  Booking[]                  @relation("BookingCustomer")
-  bookingsCancelled         Booking[]                  @relation("BookingCancelledBy")
-  findAnotherWorkerRequests FindAnotherWorkerRequest[] @relation("FindAnotherWorkerRequester")
-  bookingEvents             BookingEvent[]             @relation("BookingEventActor")
-  payments                  Payment[]                  @relation("PaymentCustomer")
-  paymentsRefunded          Payment[]                  @relation("PaymentRefundedBy")
-  supportMessages           SupportMessage[]           @relation("SupportMessageAuthor")
-  alertsAcknowledged        AdminAlert[]               @relation("AlertAcknowledger")
-  alertsResolved            AdminAlert[]               @relation("AlertResolver")
-  blocksMade                UserBlock[]                @relation("BlockBlocker")
-  blocksReceived            UserBlock[]                @relation("BlockBlocked")
-  reportsMade               SafetyReport[]             @relation("ReportReporter")
-  reportsAbout              SafetyReport[]             @relation("ReportTarget")
-  legalAcceptances          LegalAcceptance[]          @relation("LegalAcceptanceUser")
-  deletionRequests          DeletionRequest[]          @relation("DeletionRequestUser")
-  paymentExceptionsResolved PaymentException[]         @relation("PaymentExceptionResolvedBy")
-  notifications             Notification[]             @relation("NotificationRecipient")
-  attendanceRecorded        AttendanceRecord[]         @relation("AttendanceRecorder")
-  attendanceEvents          AttendanceEvent[]          @relation("AttendanceEventActor")
-  workerPaymentsRecorded    WorkerPaymentReference[]   @relation("WorkerPaymentRecordedBy")
-  workersBlacklisted        WorkerProfile[]            @relation("WorkerBlacklistedBy")
-  deletionsRejected         DeletionRequest[]          @relation("DeletionRequestRejectedBy")
-  replacementsRequested     ReplacementRequest[]       @relation("ReplacementRequester")
-  replacementsDecided       ReplacementRequest[]       @relation("ReplacementDecider")
+  verificationReviews       WorkerVerificationCheck[]   @relation("VerificationReviewer")
+  verificationEvents        WorkerVerificationEvent[]   @relation("VerificationEventActor")
+  verificationNotes         WorkerVerificationNote[]    @relation("VerificationNoteAuthor")
+  applicationDecisions      WorkerApplicationDecision[]
+  workersSignedOff          WorkerProfile[]             @relation("WorkerSignedOffBy")
+  workersActivated          WorkerProfile[]             @relation("WorkerActivatedBy")
+  customerPhotos            CustomerProfilePhoto[]      @relation("CustomerPhotos")
+  bookings                  Booking[]                   @relation("BookingCustomer")
+  bookingsCancelled         Booking[]                   @relation("BookingCancelledBy")
+  findAnotherWorkerRequests FindAnotherWorkerRequest[]  @relation("FindAnotherWorkerRequester")
+  bookingEvents             BookingEvent[]              @relation("BookingEventActor")
+  payments                  Payment[]                   @relation("PaymentCustomer")
+  paymentsRefunded          Payment[]                   @relation("PaymentRefundedBy")
+  supportMessages           SupportMessage[]            @relation("SupportMessageAuthor")
+  alertsAcknowledged        AdminAlert[]                @relation("AlertAcknowledger")
+  alertsResolved            AdminAlert[]                @relation("AlertResolver")
+  blocksMade                UserBlock[]                 @relation("BlockBlocker")
+  blocksReceived            UserBlock[]                 @relation("BlockBlocked")
+  reportsMade               SafetyReport[]              @relation("ReportReporter")
+  reportsAbout              SafetyReport[]              @relation("ReportTarget")
+  legalAcceptances          LegalAcceptance[]           @relation("LegalAcceptanceUser")
+  deletionRequests          DeletionRequest[]           @relation("DeletionRequestUser")
+  paymentExceptionsResolved PaymentException[]          @relation("PaymentExceptionResolvedBy")
+  notifications             Notification[]              @relation("NotificationRecipient")
+  attendanceRecorded        AttendanceRecord[]          @relation("AttendanceRecorder")
+  attendanceEvents          AttendanceEvent[]           @relation("AttendanceEventActor")
+  workerPaymentsRecorded    WorkerPaymentReference[]    @relation("WorkerPaymentRecordedBy")
+  workersBlacklisted        WorkerProfile[]             @relation("WorkerBlacklistedBy")
+  deletionsRejected         DeletionRequest[]           @relation("DeletionRequestRejectedBy")
+  replacementsRequested     ReplacementRequest[]        @relation("ReplacementRequester")
+  replacementsDecided       ReplacementRequest[]        @relation("ReplacementDecider")
   customerNotesAuthored     CustomerNote[]
-  ratingsGiven              Rating[]                   @relation("RatingCustomer")
-  ratingsModerated          Rating[]                   @relation("RatingModerator")
-  ticketsCreated            SupportTicket[]            @relation("TicketCreator")
-  ticketsAssigned           SupportTicket[]            @relation("TicketAssignee")
-  ticketsClosed             SupportTicket[]            @relation("TicketCloser")
-  ticketEvents              SupportTicketEvent[]       @relation("TicketEventActor")
-  shortlist                 CustomerShortlistItem[]    @relation("CustomerShortlist")
+  ratingsGiven              Rating[]                    @relation("RatingCustomer")
+  ratingsModerated          Rating[]                    @relation("RatingModerator")
+  ticketsCreated            SupportTicket[]             @relation("TicketCreator")
+  ticketsAssigned           SupportTicket[]             @relation("TicketAssignee")
+  ticketsClosed             SupportTicket[]             @relation("TicketCloser")
+  ticketEvents              SupportTicketEvent[]        @relation("TicketEventActor")
+  shortlist                 CustomerShortlistItem[]     @relation("CustomerShortlist")
 
   @@index([type, status])
   @@map("users")
@@ -421,6 +422,9 @@ model WorkerProfile {
   addressLongitude              Float?                 @map("address_longitude")
   /// Human-readable reference (SEVA + 8 digits, D-90). Stamped by the server when the profile is submitted; null while DRAFT.
   applicationReference          String?                @unique @map("application_reference")
+  /// D-111: reversible application decision, independent of the document/check lifecycle.
+  applicationRejectedAt         DateTime?              @map("application_rejected_at") @db.Timestamptz(6)
+  applicationRejectionReason    String?                @map("application_rejection_reason")
   /// Final verification sign-off (D-90): all required checks approved AND a supervisor accepted the worker. Null = not signed off.
   verificationSignedOffAt       DateTime?              @map("verification_signed_off_at") @db.Timestamptz(6)
   verificationSignedOffByUserId String?                @map("verification_signed_off_by_user_id") @db.Uuid
@@ -434,29 +438,49 @@ model WorkerProfile {
   createdAt                     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                     DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user               User                      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  blacklistedBy      User?                     @relation("WorkerBlacklistedBy", fields: [blacklistedByUserId], references: [id], onDelete: Restrict)
-  signedOffBy        User?                     @relation("WorkerSignedOffBy", fields: [verificationSignedOffByUserId], references: [id], onDelete: Restrict)
-  activatedBy        User?                     @relation("WorkerActivatedBy", fields: [activatedByUserId], references: [id], onDelete: Restrict)
-  skills             WorkerSkill[]
-  languages          WorkerLanguage[]
-  preferredAreas     WorkerPreferredArea[]
-  timeWindows        WorkerTimeWindow[]
-  workPreferences    WorkerWorkPreference[]
-  verificationChecks WorkerVerificationCheck[]
-  bookings           Booking[]
-  attendance         AttendanceRecord[]
-  ratings            Rating[]
-  ratingSummary      WorkerRatingSummary?
-  profilePhotos      WorkerProfilePhoto[]
-  shortlistedBy      CustomerShortlistItem[]
-  references         WorkerReference[]
-  paymentReferences  WorkerPaymentReference[]
-  bankAccounts       WorkerBankAccount[]
-  wallet             WorkerWallet?
+  user                 User                        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  blacklistedBy        User?                       @relation("WorkerBlacklistedBy", fields: [blacklistedByUserId], references: [id], onDelete: Restrict)
+  signedOffBy          User?                       @relation("WorkerSignedOffBy", fields: [verificationSignedOffByUserId], references: [id], onDelete: Restrict)
+  activatedBy          User?                       @relation("WorkerActivatedBy", fields: [activatedByUserId], references: [id], onDelete: Restrict)
+  skills               WorkerSkill[]
+  languages            WorkerLanguage[]
+  preferredAreas       WorkerPreferredArea[]
+  timeWindows          WorkerTimeWindow[]
+  workPreferences      WorkerWorkPreference[]
+  verificationChecks   WorkerVerificationCheck[]
+  applicationDecisions WorkerApplicationDecision[]
+  bookings             Booking[]
+  attendance           AttendanceRecord[]
+  ratings              Rating[]
+  ratingSummary        WorkerRatingSummary?
+  profilePhotos        WorkerProfilePhoto[]
+  shortlistedBy        CustomerShortlistItem[]
+  references           WorkerReference[]
+  paymentReferences    WorkerPaymentReference[]
+  bankAccounts         WorkerBankAccount[]
+  wallet               WorkerWallet?
 
   @@index([onboardingStatus, createdAt])
   @@map("worker_profiles")
+}
+
+/// Append-only application rejection/reconsideration history; existing verification checks are never changed.
+model WorkerApplicationDecision {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  workerId       String   @map("worker_id") @db.Uuid
+  action         String
+  reason         String
+  previousStatus String   @map("previous_status")
+  newStatus      String   @map("new_status")
+  actorUserId    String   @map("actor_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  actor  User          @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([workerId, createdAt])
+  @@index([actorUserId])
+  @@map("worker_application_decisions")
 }
 
 /// Employer / personal references of a worker (PRD 6.1 "previous employer/reference details"). The single previous employer on the

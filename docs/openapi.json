@@ -38549,6 +38549,240 @@
           "health"
         ]
       }
+    },
+    "/admin/workers/{workerId}/reject": {
+      "post": {
+        "description": "Body { reason } (trimmed, 1-1000 characters). Requires worker.reject (Operations Admin or Super Admin by default). One atomic application decision; preserves all checks and documents. 409 APPLICATION_NOT_PENDING for a signed-off/activated worker; 422 PROFILE_NOT_SUBMITTED for drafts. Identical retries are no-ops; changed reason on an existing rejection returns 409 APPLICATION_ALREADY_REJECTED.",
+        "operationId": "AdminWorkerActivationController_rejectWorker",
+        "parameters": [
+          {
+            "name": "workerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerApplicationDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerApplicationDecisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or failed validation (VALIDATION_FAILED, BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked access token (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account type, role or permission does not allow this (FORBIDDEN), or the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to someone else (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (RATE_LIMITED); retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_ERROR); the body carries a requestId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency (database, Redis or a provider) is unavailable (SERVICE_UNAVAILABLE); safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a pending worker application, including one with no verification checks",
+        "tags": [
+          "Admin - Verification"
+        ]
+      }
+    },
+    "/admin/workers/{workerId}/reconsider": {
+      "post": {
+        "description": "Body { reason } (trimmed, 1-1000 characters). Clears only the application-level rejection and derives the current status from unchanged verification checks. Terminal check disqualification returns 422 CHECK_DISQUALIFIED. 409 APPLICATION_NOT_REJECTED if no application rejection exists.",
+        "operationId": "AdminWorkerActivationController_reconsiderWorker",
+        "parameters": [
+          {
+            "name": "workerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerApplicationDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerApplicationDecisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or failed validation (VALIDATION_FAILED, BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked access token (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account type, role or permission does not allow this (FORBIDDEN), or the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to someone else (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (RATE_LIMITED); retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_ERROR); the body carries a requestId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency (database, Redis or a provider) is unavailable (SERVICE_UNAVAILABLE); safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reconsider a worker application rejection (Super Admin only)",
+        "tags": [
+          "Admin - Verification"
+        ]
+      }
     }
   },
   "info": {
@@ -48392,6 +48626,15 @@
       "WorkerVerificationResponse": {
         "type": "object",
         "properties": {
+          "applicationRejection": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationRejectionView"
+              }
+            ]
+          },
           "applicationReference": {
             "type": "string",
             "nullable": true,
@@ -48442,6 +48685,7 @@
           }
         },
         "required": [
+          "applicationRejection",
           "applicationReference",
           "applicationStatus",
           "level",
@@ -48760,6 +49004,15 @@
       "AdminWorkerVerificationResponse": {
         "type": "object",
         "properties": {
+          "applicationRejection": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationRejectionView"
+              }
+            ]
+          },
           "workerId": {
             "type": "string"
           },
@@ -48823,6 +49076,7 @@
           }
         },
         "required": [
+          "applicationRejection",
           "workerId",
           "applicationReference",
           "applicationStatus",
@@ -51273,6 +51527,70 @@
             "description": "Also sent as the x-request-id response header; quote it to support."
           }
         }
+      },
+      "WorkerApplicationDecisionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Reason for the application decision; visible to the worker on rejection."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "WorkerApplicationDecisionResponse": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string"
+          },
+          "applicationStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "UNDER_REVIEW",
+              "ACTION_REQUIRED",
+              "VERIFIED",
+              "ACTIVE",
+              "REJECTED"
+            ]
+          },
+          "applicationRejection": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationRejectionView"
+              }
+            ]
+          }
+        },
+        "required": [
+          "workerId",
+          "applicationStatus",
+          "applicationRejection"
+        ]
+      },
+      "ApplicationRejectionView": {
+        "type": "object",
+        "properties": {
+          "rejectedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rejectedAt",
+          "reason"
+        ]
       }
     }
   }

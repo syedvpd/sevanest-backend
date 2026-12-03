@@ -20,6 +20,7 @@ export function activeWorkerCondition(workerIdColumn: string): Prisma.Sql {
       WHERE aw.id = ${worker}
         AND aw.activated_at IS NOT NULL
         AND aw.verification_signed_off_at IS NOT NULL
+        AND aw.application_rejected_at IS NULL
     )
   )`;
 }

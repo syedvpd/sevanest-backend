@@ -150,7 +150,8 @@ export class WorkerOnboardingController {
       verificationLevel: checks.level,
       steps,
       nextStep: next ? next.key : null,
-      canReceiveJobs: submitted && checks.level === 'VERIFIED',
+      canReceiveJobs:
+        submitted && checks.level === 'VERIFIED' && checks.applicationRejection == null,
       actionRequired: rejected,
     };
   }

@@ -68,6 +68,7 @@ export interface WorkerRef {
   userId: string;
   onboardingStatus: WorkerOnboardingStatus;
   applicationReference: string | null;
+  applicationRejection: { rejectedAt: Date; reason: string } | null;
   signedOffAt: Date | null;
   activatedAt: Date | null;
 }
@@ -103,6 +104,7 @@ export class WorkersService {
           userId: worker.userId,
           onboardingStatus: worker.onboardingStatus,
           applicationReference: worker.applicationReference,
+          applicationRejection: worker.applicationRejection,
           signedOffAt: worker.signedOffAt,
           activatedAt: worker.activatedAt,
         }
@@ -142,6 +144,7 @@ export class WorkersService {
       userId: worker.userId,
       onboardingStatus: worker.onboardingStatus,
       applicationReference: worker.applicationReference,
+      applicationRejection: worker.applicationRejection,
       signedOffAt: worker.signedOffAt,
       activatedAt: worker.activatedAt,
     };
@@ -176,6 +179,7 @@ export class WorkersService {
     signedOffAt: Date | null;
     activatedAt: Date | null;
     applicationReference: string | null;
+    applicationRejection: WorkerRecord['applicationRejection'];
   }> {
     const worker = await this.repository.findById(workerId, tx);
     if (!worker) {
@@ -192,10 +196,20 @@ export class WorkersService {
       signedOffAt: worker.signedOffAt,
       activatedAt: worker.activatedAt,
       applicationReference: worker.applicationReference,
+      applicationRejection: worker.applicationRejection,
     };
   }
 
-  /** Locks the profile row for a sign-off or activation. false = no such worker. */
+  /** D-111: persist application decisions in the transaction holding the profile lock. */
+  recordApplicationDecision(
+    workerId: string,
+    decision: Parameters<WorkersRepository['recordApplicationDecision']>[1],
+    tx: Prisma.TransactionClient,
+  ): ReturnType<WorkersRepository['recordApplicationDecision']> {
+    return this.repository.recordApplicationDecision(workerId, decision, tx);
+  }
+
+  /** Locks the profile row for a sign-off, activation, or application decision. false = no such worker. */
   lockForVerification(workerId: string, tx: Prisma.TransactionClient): Promise<boolean> {
     return this.repository.lock(workerId, tx);
   }
@@ -640,6 +654,7 @@ export class WorkersService {
           onboardingStatus: worker.onboardingStatus,
           applicationReference: worker.applicationReference,
           applicationStatus: deriveApplicationStatus({
+            applicationRejected: worker.applicationRejection != null,
             submitted: worker.onboardingStatus === 'SUBMITTED',
             disqualified: f?.disqualified ?? false,
             anyRejected: f?.rejected ?? false,

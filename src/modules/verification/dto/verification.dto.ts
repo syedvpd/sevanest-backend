@@ -131,6 +131,30 @@ export class ReopenCheckDto {
   reason!: string;
 }
 
+export class WorkerApplicationDecisionDto {
+  @ApiProperty({
+    minLength: 1,
+    maxLength: 1000,
+    description: 'Reason for the application decision; visible to the worker on rejection.',
+  })
+  @Transform(trim)
+  @IsString()
+  @Length(1, 1000)
+  reason!: string;
+}
+
+export class ApplicationRejectionView {
+  @ApiProperty() rejectedAt!: Date;
+  @ApiProperty() reason!: string;
+}
+
+export class WorkerApplicationDecisionResponse {
+  @ApiProperty() workerId!: string;
+  @ApiProperty({ enum: APPLICATION_STATUSES }) applicationStatus!: ApplicationStatus;
+  @ApiProperty({ type: ApplicationRejectionView, nullable: true })
+  applicationRejection!: ApplicationRejectionView | null;
+}
+
 export class ReassignReviewDto {
   @ApiProperty({ description: 'Admin user id of the new reviewer (needs verification.review).' })
   @IsUUID()
@@ -302,6 +326,8 @@ export class CheckView {
 }
 
 export class WorkerVerificationResponse {
+  @ApiProperty({ type: ApplicationRejectionView, nullable: true })
+  applicationRejection!: ApplicationRejectionView | null;
   @ApiProperty({ nullable: true, type: String, example: 'SEVA00000042' }) applicationReference!:
     string | null;
   @ApiProperty({
@@ -476,6 +502,8 @@ export class AdminCheckView extends CheckView {
 }
 
 export class AdminWorkerVerificationResponse {
+  @ApiProperty({ type: ApplicationRejectionView, nullable: true })
+  applicationRejection!: ApplicationRejectionView | null;
   @ApiProperty() workerId!: string;
   @ApiProperty({ nullable: true, type: String, example: 'SEVA00000042' }) applicationReference!:
     string | null;

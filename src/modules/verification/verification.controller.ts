@@ -41,6 +41,8 @@ import {
   VerificationHistoryResponse,
   VerificationQueueQuery,
   WorkerVerificationResponse,
+  WorkerApplicationDecisionDto,
+  WorkerApplicationDecisionResponse,
 } from './dto/verification.dto';
 import type { CheckType } from './dto/verification.dto';
 import { VerificationActor, VerificationService } from './verification.service';
@@ -425,6 +427,50 @@ export class AdminWorkerActivationController {
     private readonly verification: VerificationService,
     private readonly users: UsersService,
   ) {}
+
+  @Post('reject')
+  @ApiModelResponse(WorkerApplicationDecisionResponse)
+  @HttpCode(HttpStatus.OK)
+  @Permissions(PermissionCode.WORKER_REJECT)
+  @ApiOperation({
+    summary: 'Reject a pending worker application, including one with no verification checks',
+    description:
+      'Body { reason } (trimmed, 1-1000 characters). Requires worker.reject (Operations Admin or Super Admin by default). One atomic application decision; preserves all checks and documents. 409 APPLICATION_NOT_PENDING for a signed-off/activated worker; 422 PROFILE_NOT_SUBMITTED for drafts. Identical retries are no-ops; changed reason on an existing rejection returns 409 APPLICATION_ALREADY_REJECTED.',
+  })
+  async rejectWorker(
+    @Param('workerId', ParseUUIDPipe) workerId: string,
+    @Body() dto: WorkerApplicationDecisionDto,
+    @CurrentUser() admin: AuthenticatedUser,
+  ): Promise<WorkerApplicationDecisionResponse> {
+    const access = await this.users.getAccess(admin.userId);
+    return this.verification.rejectWorker(workerId, dto, {
+      userId: admin.userId,
+      roles: access.roles,
+      permissions: access.permissions,
+    });
+  }
+
+  @Post('reconsider')
+  @ApiModelResponse(WorkerApplicationDecisionResponse)
+  @HttpCode(HttpStatus.OK)
+  @Permissions(PermissionCode.WORKER_RECONSIDER)
+  @ApiOperation({
+    summary: 'Reconsider a worker application rejection (Super Admin only)',
+    description:
+      'Body { reason } (trimmed, 1-1000 characters). Clears only the application-level rejection and derives the current status from unchanged verification checks. Terminal check disqualification returns 422 CHECK_DISQUALIFIED. 409 APPLICATION_NOT_REJECTED if no application rejection exists.',
+  })
+  async reconsiderWorker(
+    @Param('workerId', ParseUUIDPipe) workerId: string,
+    @Body() dto: WorkerApplicationDecisionDto,
+    @CurrentUser() admin: AuthenticatedUser,
+  ): Promise<WorkerApplicationDecisionResponse> {
+    const access = await this.users.getAccess(admin.userId);
+    return this.verification.reconsiderWorker(workerId, dto, {
+      userId: admin.userId,
+      roles: access.roles,
+      permissions: access.permissions,
+    });
+  }
 
   @Post('activate')
   @ApiModelResponse(AdminWorkerVerificationResponse)

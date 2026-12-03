@@ -33,6 +33,8 @@ export const PermissionCode = {
   CUSTOMER_MANAGE: 'customer.manage',
   WORKER_VIEW: 'worker.view',
   WORKER_MANAGE: 'worker.manage',
+  WORKER_REJECT: 'worker.reject',
+  WORKER_RECONSIDER: 'worker.reconsider',
   /** DEC-06: blacklist a worker (Operations Admin and Super Admin). */
   WORKER_BLACKLIST: 'worker.blacklist',
   /** DEC-06: lift a blacklisting (Super Admin only). */
@@ -100,6 +102,11 @@ export const PERMISSION_CATALOG: ReadonlyArray<{
     description: 'Change customer verification status and add notes',
   },
   { code: PermissionCode.WORKER_VIEW, description: 'View worker profiles and availability' },
+  { code: PermissionCode.WORKER_REJECT, description: 'Reject a pending worker application' },
+  {
+    code: PermissionCode.WORKER_RECONSIDER,
+    description: 'Reconsider an application rejection (Super Admin only)',
+  },
   {
     code: PermissionCode.WORKER_MANAGE,
     description: 'Edit worker profiles and availability on a worker behalf (assisted onboarding)',
@@ -228,6 +235,7 @@ export const SUPER_ADMIN_ONLY_PERMISSION_CODES: readonly string[] = [
   PermissionCode.ADMIN_MANAGE_USERS,
   PermissionCode.WORKER_BLACKLIST_LIFT,
   PermissionCode.VERIFICATION_REOPEN,
+  PermissionCode.WORKER_RECONSIDER,
 ];
 
 /**
@@ -238,6 +246,7 @@ export const SUPER_ADMIN_ONLY_PERMISSION_CODES: readonly string[] = [
  */
 export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
   [AdminRoleCode.OPERATIONS_ADMIN]: [
+    PermissionCode.WORKER_REJECT,
     PermissionCode.BOOKING_VIEW,
     PermissionCode.BOOKING_MANAGE,
     PermissionCode.CUSTOMER_VIEW,

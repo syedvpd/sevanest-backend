@@ -29,6 +29,8 @@ import {
   DocumentDetailsDto,
   ReassignReviewDto,
   RejectCheckDto,
+  WorkerApplicationDecisionDto,
+  WorkerApplicationDecisionResponse,
   ReleaseReviewDto,
   ReopenCheckDto,
   SignOffDto,
@@ -69,6 +71,10 @@ import {
 
 export const VerificationErrorCode = {
   PROFILE_NOT_SUBMITTED: 'PROFILE_NOT_SUBMITTED',
+  APPLICATION_NOT_PENDING: 'APPLICATION_NOT_PENDING',
+  APPLICATION_ALREADY_REJECTED: 'APPLICATION_ALREADY_REJECTED',
+  APPLICATION_NOT_REJECTED: 'APPLICATION_NOT_REJECTED',
+  APPLICATION_REJECTED: 'APPLICATION_REJECTED',
   CHECK_NOT_FOUND: 'CHECK_NOT_FOUND',
   DOCUMENT_NOT_FOUND: 'DOCUMENT_NOT_FOUND',
   DOCUMENT_NOT_AVAILABLE: 'DOCUMENT_NOT_AVAILABLE',
@@ -478,6 +484,142 @@ export class VerificationService {
   async adminGetWorker(workerId: string): Promise<AdminWorkerVerificationResponse> {
     await this.workers.requireRefById(workerId);
     return this.adminView(workerId);
+  }
+
+  rejectWorker(
+    workerId: string,
+    dto: WorkerApplicationDecisionDto,
+    admin: VerificationActor,
+  ): Promise<WorkerApplicationDecisionResponse> {
+    return this.decideApplication(workerId, dto, admin, 'REJECT');
+  }
+
+  reconsiderWorker(
+    workerId: string,
+    dto: WorkerApplicationDecisionDto,
+    admin: VerificationActor,
+  ): Promise<WorkerApplicationDecisionResponse> {
+    return this.decideApplication(workerId, dto, admin, 'RECONSIDER');
+  }
+
+  private async decideApplication(
+    workerId: string,
+    dto: WorkerApplicationDecisionDto,
+    admin: VerificationActor,
+    action: 'REJECT' | 'RECONSIDER',
+  ): Promise<WorkerApplicationDecisionResponse> {
+    const permission =
+      action === 'REJECT' ? PermissionCode.WORKER_REJECT : PermissionCode.WORKER_RECONSIDER;
+    if (
+      !admin.permissions.includes(permission) ||
+      (action === 'RECONSIDER' && !admin.roles.includes('SUPER_ADMIN'))
+    ) {
+      throw new DomainException(
+        ErrorCode.FORBIDDEN,
+        'This application decision is not permitted',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    const reason = dto.reason?.trim();
+    if (!reason || reason.length > 1000)
+      throw this.invalidField('reason', 'reason must contain 1-1000 characters');
+    const ref = await this.workers.requireRefById(workerId);
+    return this.repository.transaction(async (tx) => {
+      await this.workers.lockForVerification(workerId, tx);
+      const facts = await this.workers.getActivationFacts(workerId, tx);
+      if (facts.onboardingStatus !== 'SUBMITTED') {
+        throw new DomainException(
+          VerificationErrorCode.PROFILE_NOT_SUBMITTED,
+          'The worker has not submitted the profile',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+      if (facts.signedOffAt || facts.activatedAt) {
+        throw new DomainException(
+          VerificationErrorCode.APPLICATION_NOT_PENDING,
+          'Signed-off or activated workers must use the existing account/blacklist workflow',
+          HttpStatus.CONFLICT,
+        );
+      }
+      const checks = await this.repository.listChecks(workerId, tx);
+      if (
+        checks.some(
+          (c) =>
+            c.status === 'REJECTED' &&
+            c.rejectionCode &&
+            TERMINAL_REJECTION_CODES.has(c.rejectionCode),
+        )
+      ) {
+        throw new DomainException(
+          VerificationErrorCode.CHECK_DISQUALIFIED,
+          'A terminal check rejection cannot be overridden by an application decision',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+      const required = await this.effectiveRequirementsForWorker(
+        workerId,
+        await this.repository.getRequirements(tx),
+      );
+      const level = this.levelOf(required, checks, indiaToday());
+      const previousStatus = this.applicationStatusOf({ ...facts, checks, level });
+      if (action === 'REJECT' && facts.applicationRejection) {
+        if (facts.applicationRejection.reason !== reason) {
+          throw new DomainException(
+            VerificationErrorCode.APPLICATION_ALREADY_REJECTED,
+            'The application is already rejected with a different reason',
+            HttpStatus.CONFLICT,
+          );
+        }
+        return {
+          workerId,
+          applicationStatus: previousStatus,
+          applicationRejection: facts.applicationRejection,
+        };
+      }
+      if (action === 'RECONSIDER' && !facts.applicationRejection) {
+        throw new DomainException(
+          VerificationErrorCode.APPLICATION_NOT_REJECTED,
+          'The application has no application-level rejection to reconsider',
+          HttpStatus.CONFLICT,
+        );
+      }
+      const newStatus =
+        action === 'REJECT'
+          ? 'REJECTED'
+          : this.applicationStatusOf({ ...facts, applicationRejection: null, checks, level });
+      const event = await this.workers.recordApplicationDecision(
+        workerId,
+        { action, reason, previousStatus, newStatus, actorUserId: admin.userId },
+        tx,
+      );
+      await this.audit.record(
+        {
+          action: action === 'REJECT' ? 'worker.reject' : 'worker.reconsider',
+          entityType: 'worker_profile',
+          entityId: workerId,
+          actorId: admin.userId,
+          actorRole: admin.roles.join(',') || null,
+          metadata: { workerId, decisionId: event.id, from: previousStatus, to: newStatus },
+        },
+        tx,
+      );
+      await this.outbox.notify(
+        {
+          event:
+            action === 'REJECT'
+              ? NotificationEvent.WORKER_APPLICATION_REJECTED
+              : NotificationEvent.WORKER_APPLICATION_RECONSIDERED,
+          recipients: [ref.userId],
+          params: { applicationReference: facts.applicationReference ?? '' },
+        },
+        tx,
+      );
+      return {
+        workerId,
+        applicationStatus: newStatus,
+        applicationRejection: action === 'REJECT' ? { rejectedAt: event.createdAt, reason } : null,
+      };
+    });
   }
 
   async queue(query: VerificationQueueQuery, admin: VerificationActor): Promise<Page<QueueItem>> {
@@ -1051,6 +1193,7 @@ export class VerificationService {
     await this.repository.transaction(async (tx) => {
       await this.workers.lockForVerification(workerId, tx);
       const facts = await this.workers.getActivationFacts(workerId, tx);
+      this.assertApplicationNotRejected(facts.applicationRejection);
       if (facts.onboardingStatus !== 'SUBMITTED') {
         throw new DomainException(
           VerificationErrorCode.PROFILE_NOT_SUBMITTED,
@@ -1134,6 +1277,7 @@ export class VerificationService {
     await this.repository.transaction(async (tx) => {
       await this.workers.lockForVerification(workerId, tx);
       const facts = await this.workers.getActivationFacts(workerId, tx);
+      this.assertApplicationNotRejected(facts.applicationRejection);
       if (facts.onboardingStatus !== 'SUBMITTED') {
         throw new DomainException(
           VerificationErrorCode.PROFILE_NOT_SUBMITTED,
@@ -1497,6 +1641,7 @@ export class VerificationService {
    * non-disqualifying rejection waits for the worker; UNDER_REVIEW once any check was submitted; SUBMITTED before that.
    */
   private applicationStatusOf(input: {
+    applicationRejection?: { rejectedAt: Date; reason: string } | null;
     onboardingStatus: string;
     checks: CheckRecord[];
     level: VerificationLevel;
@@ -1504,6 +1649,7 @@ export class VerificationService {
     activatedAt: Date | null;
   }): ApplicationStatus {
     return deriveApplicationStatus({
+      applicationRejected: input.applicationRejection != null,
       submitted: input.onboardingStatus === 'SUBMITTED',
       disqualified: input.checks.some(
         (c) =>
@@ -1521,6 +1667,7 @@ export class VerificationService {
 
   private async requireSubmittedWorker(userId: string) {
     const ref = await this.workers.requireRefByUserId(userId);
+    this.assertApplicationNotRejected(ref.applicationRejection);
     if (ref.onboardingStatus !== 'SUBMITTED') {
       throw new DomainException(
         VerificationErrorCode.PROFILE_NOT_SUBMITTED,
@@ -1529,6 +1676,18 @@ export class VerificationService {
       );
     }
     return ref;
+  }
+
+  private assertApplicationNotRejected(
+    rejection: { rejectedAt: Date; reason: string } | null | undefined,
+  ): void {
+    if (rejection) {
+      throw new DomainException(
+        VerificationErrorCode.APPLICATION_REJECTED,
+        'The application must be reconsidered by a Super Admin first',
+        HttpStatus.CONFLICT,
+      );
+    }
   }
 
   private levelOf(required: CheckType[], checks: CheckRecord[], today: string): VerificationLevel {
@@ -1630,6 +1789,7 @@ export class VerificationService {
     return {
       applicationReference: ref.applicationReference,
       applicationStatus: this.applicationStatusOf({
+        applicationRejection: ref.applicationRejection,
         onboardingStatus: ref.onboardingStatus,
         checks,
         level,
@@ -1639,6 +1799,7 @@ export class VerificationService {
       level,
       requiredChecks: required,
       checks: this.checkViews(required, checks, documents, today),
+      applicationRejection: ref.applicationRejection ?? null,
     };
   }
 
@@ -1704,6 +1865,7 @@ export class VerificationService {
       workerId,
       applicationReference: ref.applicationReference,
       applicationStatus: this.applicationStatusOf({
+        applicationRejection: ref.applicationRejection,
         onboardingStatus: ref.onboardingStatus,
         checks,
         level,
@@ -1715,6 +1877,7 @@ export class VerificationService {
       level,
       requiredChecks: required,
       checks: adminChecks,
+      applicationRejection: ref.applicationRejection ?? null,
     };
   }
 

@@ -1,5 +1,9 @@
 # IMPLEMENTATION_STATUS
 
+## 2026-12-03 BUG-14 — Local code verified; development schema migrated; Render code pending
+
+D-111 adds worker-level application rejection with zero initialized checks and Super-Admin-only reconsideration, independent of per-check rejection. Contract and evidence: `docs/qa/operations-admin-bug-14-worker-rejection.md` and the dated `CURRENT_STATE.md` entry. Final unit **759 passed/8 skipped**; e2e **29/29**; BUG-14 integration **8/8**. The eight-suite integration run had **119/120** passing (one admin timeout); the admin suite alone then passed **21/21**. The full integration suite was not run. Both additive migrations were applied to the isolated local `_ci` database and, following explicit user authorization, the specified hosted development database (**56 applied, zero pending**). Existing unrelated local schema drift remains. Prepared for the user-authorized `main` commit; no push/Render application release or authenticated live integration has been verified. Release remains incomplete.
+
 Verified 2026-10-08. Evidence for every "VERIFIED" row is in CURRENT_STATE.md.
 
 | Area | Status |

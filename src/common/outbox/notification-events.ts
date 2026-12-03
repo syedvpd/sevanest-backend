@@ -62,6 +62,8 @@ export const NotificationEvent = {
   WORKER_REGISTERED: 'WORKER_REGISTERED',
   /** Admin: a worker submitted their onboarding profile. */
   WORKER_APPLICATION_SUBMITTED: 'WORKER_APPLICATION_SUBMITTED',
+  WORKER_APPLICATION_REJECTED: 'WORKER_APPLICATION_REJECTED',
+  WORKER_APPLICATION_RECONSIDERED: 'WORKER_APPLICATION_RECONSIDERED',
   /** Admin: verification documents submitted for review. */
   DOCUMENTS_SUBMITTED: 'DOCUMENTS_SUBMITTED',
   /** Admin: a new support ticket was created. */
@@ -81,6 +83,8 @@ export const EVENT_PARAMS: Record<NotificationEventCode, readonly string[]> = {
   VERIFICATION_REJECTED: ['checkType', 'reasonCode'],
   WORKER_VERIFIED: ['applicationReference'],
   WORKER_ACTIVATED: ['applicationReference'],
+  WORKER_APPLICATION_REJECTED: ['applicationReference'],
+  WORKER_APPLICATION_RECONSIDERED: ['applicationReference'],
   REPLACEMENT_UPDATE: ['bookingId', 'replacementId', 'status'],
   FIND_ANOTHER_WORKER: ['bookingId', 'successorBookingId'],
   TICKET_UPDATE: ['ticketId', 'status'],

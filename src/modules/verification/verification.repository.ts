@@ -542,6 +542,12 @@ export class VerificationRepository {
       LEFT JOIN users u ON u.id = al.actor_id
       LEFT JOIN admin_profiles ap ON ap.user_id = al.actor_id
       LEFT JOIN worker_profiles actor_wp ON actor_wp.user_id = al.actor_id
+      LEFT JOIN worker_application_decisions wad ON wad.id = CASE
+        WHEN al.action IN ('worker.reject', 'worker.reconsider')
+          AND al.metadata->>'decisionId' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+          THEN (al.metadata->>'decisionId')::uuid
+        ELSE NULL
+      END
     `;
 
     const [countRows, items] = await Promise.all([
@@ -562,7 +568,7 @@ export class VerificationRepository {
           COALESCE(NULLIF(al.actor_role, ''), u.type::text) AS "actorRole",
           al.metadata->>'from' AS "previousStatus",
           al.metadata->>'to' AS "newStatus",
-          COALESCE(wve_match.remarks, al.metadata->>'reason') AS "remarks",
+          COALESCE(wad.reason, wve_match.remarks, al.metadata->>'reason') AS "remarks",
           al.created_at AS "timestamp"
         ${joins}
         LEFT JOIN LATERAL (
@@ -609,6 +615,8 @@ export const VERIFICATION_HISTORY_ACTIONS = [
   'verification.reopen',
   'verification.worker_signoff',
   'worker.activate',
+  'worker.reject',
+  'worker.reconsider',
 ] as const;
 
 export interface VerificationHistoryRow {

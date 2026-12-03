@@ -112,6 +112,7 @@ describe('Admin API (integration)', () => {
         'role.manage',
         'verification.reopen',
         'worker.blacklist.lift',
+        'worker.reconsider',
       ]);
       expect((await as(api, superAdmin).get(`${ROLES}/NO_SUCH_ROLE`)).status).toBe(404);
     });
