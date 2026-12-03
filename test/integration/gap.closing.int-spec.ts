@@ -527,7 +527,12 @@ describe('Gap closing (integration)', () => {
       expect((await template('BOOKING_MATCHED')).status).toBe(201);
       expect((await template('WORKER_ACCEPTED')).status).toBe(201);
       expect(
-        (await template('WORKER_ACCEPTED', { language: 'hi', body: 'हिंदी {{bookingId}}' })).status,
+        (
+          await template('WORKER_ACCEPTED', {
+            language: 'hi',
+            body: 'à¤¹à¤¿à¤‚à¤¦à¥€ {{bookingId}}',
+          })
+        ).status,
       ).toBe(201);
       await api.prisma.notificationTemplate.deleteMany({
         where: { eventCode: 'BOOKING_STARTED', channel: 'SMS' },
@@ -597,7 +602,7 @@ describe('Gap closing (integration)', () => {
       const accepted = inbox.body.data.find(
         (n: { event: string }) => n.event === 'WORKER_ACCEPTED',
       );
-      expect(accepted.body).toBe(`हिंदी ${id}`);
+      expect(accepted.body).toBe(`à¤¹à¤¿à¤‚à¤¦à¥€ ${id}`);
       // an event with no template in that language falls back to the platform default (English)
       const matched = inbox.body.data.find((n: { event: string }) => n.event === 'BOOKING_MATCHED');
       expect(matched).toBeUndefined(); // customer chose the worker: no "matched" message for their own action
@@ -1174,6 +1179,28 @@ describe('Gap closing (integration)', () => {
           where: { action: 'payment.export', actorId: viewer.userId },
         }),
       ).toBe(1);
+
+      const readable = await as(api, viewer)
+        .get(`${A}/payments-export?from=${tomorrow(-1)}&to=${tomorrow(1)}&format=operations`)
+        .expect(200);
+      const [head, ...records] = readable.text.trim().split('\r\n');
+      expect(head).toBe(
+        'Payment Reference,Booking Reference,Payment Status,Amount,Currency,Receipt Number,Gateway Order Reference,Gateway Payment Reference,Paid At (IST),Refund Status,Refunded At (IST),Created At (IST)',
+      );
+      const referenceRow = lines.find((line) => line.split(',')[1] === booking.id)!.split(',');
+      const record = records.find((line) => line.split(',')[1] === booking.id)!.split(',');
+      expect(record.slice(0, 8)).toEqual([
+        referenceRow[0],
+        booking.id,
+        'Succeeded',
+        (Number(referenceRow[3]) / 100).toFixed(2),
+        ...referenceRow.slice(4, 8),
+      ]);
+      expect(Date.parse(record[11])).toBe(Date.parse(referenceRow[11]));
+      expect(record[11]).toMatch(/\+05:30$/);
+      await as(api, viewer)
+        .get(`${A}/payments-export?from=${day}&to=${day}&format=unknown`)
+        .expect(400);
 
       const bad = [
         `from=${tomorrow(5)}&to=${tomorrow(1)}`,

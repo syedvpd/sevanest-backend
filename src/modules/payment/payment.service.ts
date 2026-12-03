@@ -998,7 +998,10 @@ export class PaymentService {
    * range) and audited. No customer name, mobile or card data is included - ids and gateway references only. Every cell that could be
    * read as a spreadsheet formula is neutralised.
    */
-  async exportCsv(range: { from: string; to: string }, admin: PaymentActor): Promise<string> {
+  async exportCsv(
+    range: { from: string; to: string; format?: 'operations' | 'reference' },
+    admin: PaymentActor,
+  ): Promise<string> {
     if (!isRealDate(range.from) || !isRealDate(range.to) || range.to < range.from) {
       throw new DomainException(
         ErrorCode.VALIDATION_FAILED,
@@ -1037,34 +1040,57 @@ export class PaymentService {
       actorRole: admin.roles.join(',') || null,
       metadata: { from: range.from, to: range.to, rows: rows.length },
     });
-    const header = [
-      'payment_id',
-      'booking_id',
-      'status',
-      'amount_minor',
-      'currency',
-      'receipt_number',
-      'provider_order_id',
-      'provider_payment_id',
-      'paid_at',
-      'refund_status',
-      'refunded_at',
-      'created_at',
-    ];
+    const readable = range.format === 'operations';
+    const date = (value: Date | null) => {
+      if (!value) return '';
+      if (!readable) return value.toISOString();
+      return new Date(value.getTime() + 330 * 60000).toISOString().replace('Z', '+05:30');
+    };
+    const status = (value: string) =>
+      readable ? value.charAt(0) + value.slice(1).toLowerCase().replaceAll('_', ' ') : value;
+    const header = readable
+      ? [
+          'Payment Reference',
+          'Booking Reference',
+          'Payment Status',
+          'Amount',
+          'Currency',
+          'Receipt Number',
+          'Gateway Order Reference',
+          'Gateway Payment Reference',
+          'Paid At (IST)',
+          'Refund Status',
+          'Refunded At (IST)',
+          'Created At (IST)',
+        ]
+      : [
+          'payment_id',
+          'booking_id',
+          'status',
+          'amount_minor',
+          'currency',
+          'receipt_number',
+          'provider_order_id',
+          'provider_payment_id',
+          'paid_at',
+          'refund_status',
+          'refunded_at',
+          'created_at',
+        ];
     const lines = rows.map((p) =>
       [
         p.id,
         p.bookingId,
-        p.status,
-        p.amountMinor,
+        status(p.status),
+        readable ? (p.amountMinor / 100).toFixed(2) : p.amountMinor,
         p.currency,
         p.receiptNumber,
         p.providerOrderId,
         p.providerPaymentId,
-        p.paidAt?.toISOString(),
-        p.status.startsWith('REFUND') ? p.status : '',
-        p.refundedAt?.toISOString(),
-        p.createdAt.toISOString(),
+        date(p.paidAt),
+        p.status.startsWith('REFUND') ? status(p.status) : '',
+        date(p.refundedAt),
+        date(p.createdAt),
       ]
         .map(csvCell)
         .join(','),

@@ -403,6 +403,15 @@ export class ResolveExceptionDto {
 
 /** A date range for an export: both ends required, at most one year (a technical cap, not a reporting rule). */
 export class PaymentExportQuery {
+  @ApiPropertyOptional({
+    enum: ['reference', 'operations'],
+    default: 'reference',
+    description: 'Operations uses readable headers, major currency units and India timestamps.',
+  })
+  @IsOptional()
+  @IsIn(['reference', 'operations'])
+  format?: 'reference' | 'operations';
+
   @ApiProperty({ example: '2026-10-01', description: 'First day (India date), inclusive.' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'from must be a date in YYYY-MM-DD form' })
   from!: string;

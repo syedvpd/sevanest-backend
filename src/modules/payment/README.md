@@ -157,3 +157,7 @@ separate payment record and its own stable receipt.
 
 This recovery path is covered by mocked provider tests. Razorpay staging behavior, provider list consistency, and migration application
 against a fresh disposable database remain unverified.
+
+### Operations payment CSV
+
+Use GET /api/v1/admin/payments-export?from=YYYY-MM-DD&to=YYYY-MM-DD&format=operations for the Payments Management download. An ADMIN with payment.view receives UTF-8 CSV. Save the successful text/csv response as a file. The first header is Payment Reference. Amounts are in INR major units and timestamps include +05:30. Omitting format or passing reference selects the original reconciliation CSV. Both formats export the same records within the date and row limits.

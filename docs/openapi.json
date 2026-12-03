@@ -23118,6 +23118,20 @@
               "example": "2026-10-31",
               "type": "string"
             }
+          },
+          {
+            "name": "format",
+            "required": false,
+            "in": "query",
+            "description": "Operations uses readable headers, major currency units and India timestamps.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reference",
+                "operations"
+              ],
+              "default": "reference"
+            }
           }
         ],
         "responses": {
