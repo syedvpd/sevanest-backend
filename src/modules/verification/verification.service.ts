@@ -415,7 +415,11 @@ export class VerificationService {
         }
       } else if (checkType === 'EMERGENCY_CONTACT' && !evidence.hasEmergencyContact) {
         missing.push('emergencyContact');
-      } else if (checkType === 'PREVIOUS_EMPLOYMENT' && !evidence.hasPreviousEmployer) {
+      } else if (
+        checkType === 'PREVIOUS_EMPLOYMENT' &&
+        !evidence.hasPreviousEmployer &&
+        newDocuments === 0
+      ) {
         missing.push('previousEmployer');
       }
       if (missing.length > 0) {
