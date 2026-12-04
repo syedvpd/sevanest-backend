@@ -38,6 +38,9 @@ export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
 export const SHIFT_PREFERENCES = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT', 'FLEXIBLE'] as const;
 export type ShiftPreference = (typeof SHIFT_PREFERENCES)[number];
 
+export const CHARGE_PERIODS = ['HOURLY', 'DAILY', 'SHIFT', 'MONTHLY', 'ONE_TIME'] as const;
+export type ChargePeriod = (typeof CHARGE_PERIODS)[number];
+
 /** Sizes below are TECHNICAL bounds (the specs set no limits), not product rules. */
 export class TimeWindowDto {
   @ApiProperty({ example: '09:00', description: '24-hour HH:mm, local time (India).' })
@@ -144,6 +147,16 @@ export class WorkArrangementDto {
   @Min(0.01)
   @Max(9999999999)
   expectedSalary?: number | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    enum: CHARGE_PERIODS,
+    type: String,
+    description: 'Persistent pay basis/period for expectedSalary (e.g. MONTHLY, DAILY, HOURLY).',
+  })
+  @IsOptional()
+  @IsIn(CHARGE_PERIODS)
+  chargePeriod?: ChargePeriod | null;
 
   @ApiPropertyOptional({
     enum: DAYS_OF_WEEK,
@@ -358,6 +371,8 @@ export class TimeWindowResponse extends TimeWindowDto {}
 export class WorkArrangementView {
   @ApiProperty({ enum: ENGAGEMENT }) engagementPreference!: string;
   @ApiProperty({ nullable: true, type: Number }) expectedSalary!: number | null;
+  @ApiProperty({ nullable: true, enum: CHARGE_PERIODS, type: String })
+  chargePeriod!: string | null;
   @ApiProperty({ enum: DAYS_OF_WEEK, isArray: true }) availableDays!: string[];
   @ApiProperty({ nullable: true, enum: SHIFT_PREFERENCES, type: String })
   shiftPreference!: string | null;

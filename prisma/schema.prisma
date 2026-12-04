@@ -536,6 +536,7 @@ model WorkerWorkPreference {
   workerId             String               @map("worker_id") @db.Uuid
   engagementPreference EngagementPreference @map("engagement_preference")
   expectedSalary       Decimal?             @map("expected_salary") @db.Decimal(12, 2)
+  chargePeriod         String?              @map("charge_period")
   availableDays        String[]             @default([]) @map("available_days")
   shiftPreference      String?              @map("shift_preference")
   updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)

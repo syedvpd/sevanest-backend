@@ -33,6 +33,7 @@ const AREA_SELECT = {
 export interface WorkArrangementRecord {
   engagementPreference: EngagementPreference;
   expectedSalary: number | null;
+  chargePeriod?: string | null;
   availableDays: string[];
   shiftPreference: string | null;
   windows: TimeWindowMinutes[];
@@ -188,6 +189,7 @@ export class AvailabilityRepository {
         select: {
           engagementPreference: true,
           expectedSalary: true,
+          chargePeriod: true,
           availableDays: true,
           shiftPreference: true,
         },
@@ -235,6 +237,7 @@ export class AvailabilityRepository {
       arrangements: preferences.map((p) => ({
         engagementPreference: p.engagementPreference,
         expectedSalary: p.expectedSalary === null ? null : Number(p.expectedSalary),
+        chargePeriod: p.chargePeriod,
         availableDays: p.availableDays,
         shiftPreference: p.shiftPreference,
         windows: byArrangement.get(p.engagementPreference) ?? [],
@@ -310,6 +313,7 @@ export class AvailabilityRepository {
     data: {
       engagementPreference: EngagementPreference;
       expectedSalary?: number | null;
+      chargePeriod?: string | null;
       availableDays?: string[];
       shiftPreference?: string | null;
     },
@@ -317,6 +321,7 @@ export class AvailabilityRepository {
   ): Promise<void> {
     const update: Prisma.WorkerWorkPreferenceUpdateInput = {};
     if (data.expectedSalary !== undefined) update.expectedSalary = data.expectedSalary;
+    if (data.chargePeriod !== undefined) update.chargePeriod = data.chargePeriod;
     if (data.availableDays !== undefined) update.availableDays = data.availableDays;
     if (data.shiftPreference !== undefined) update.shiftPreference = data.shiftPreference;
 
@@ -331,6 +336,7 @@ export class AvailabilityRepository {
         workerId,
         engagementPreference: data.engagementPreference,
         expectedSalary: data.expectedSalary ?? null,
+        chargePeriod: data.chargePeriod ?? null,
         availableDays: data.availableDays ?? [],
         shiftPreference: data.shiftPreference ?? null,
       },

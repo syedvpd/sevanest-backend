@@ -25,6 +25,7 @@ function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityRespons
     arrangements: record.arrangements.map((a) => ({
       engagementPreference: a.engagementPreference,
       expectedSalary: a.expectedSalary,
+      chargePeriod: a.chargePeriod ?? null,
       availableDays: a.availableDays,
       shiftPreference: a.shiftPreference,
       timeWindows: a.windows.map((w) => ({
@@ -240,6 +241,7 @@ export class AvailabilityService implements OnModuleInit {
             {
               engagementPreference: arr.engagementPreference,
               expectedSalary: arr.expectedSalary,
+              chargePeriod: arr.chargePeriod,
               availableDays: arr.availableDays,
               shiftPreference: arr.shiftPreference,
             },
