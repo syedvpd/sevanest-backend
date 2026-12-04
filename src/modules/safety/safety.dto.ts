@@ -55,14 +55,14 @@ export class CreateReportDto extends CreateBlockDto {
   reasonCode!: ReportReason;
 
   @ApiPropertyOptional({
-    maxLength: 1000,
+    maxLength: 600,
     description:
       "The reporter's own words about what happened. Staff only; never returned to the other person.",
   })
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @Length(1, 1000)
+  @Length(1, 600)
   @Matches(NOTE, { message: 'note must not contain < or >' })
   note?: string;
 

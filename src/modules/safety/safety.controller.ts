@@ -78,7 +78,7 @@ export class SafetyController {
   @ApiOperation({
     summary: 'Report a worker or customer (safety, misconduct, fraud ...)',
     description:
-      'Staff are alerted. `alsoBlock: true` blocks them as well. Send `Idempotency-Key` so a retry returns the first report (header `Idempotent-Replay: true`) instead of filing a second one. `reasonCode` is the machine-readable reason; `note` (max 1000) is the free-text account for staff; `reason` (max 500) is only the text kept with the block when `alsoBlock` is true (the reason code is kept if it is absent). The response `id` is the report id; no support ticket is created or linked. Customers name the worker with `workerId` and/or `bookingId`; if both are sent the worker must be the one on that booking, otherwise 404 SAFETY_TARGET_NOT_FOUND. Lateness, leaving early, wrong attendance and work quality are not safety reports: use a support ticket or the attendance flow.',
+      'Staff are alerted. `alsoBlock: true` blocks them as well. Send `Idempotency-Key` so a retry returns the first report (header `Idempotent-Replay: true`) instead of filing a second one. `reasonCode` is the machine-readable reason; `note` (max 600) is the free-text account for staff; `reason` (max 500) is only the text kept with the block when `alsoBlock` is true (the reason code is kept if it is absent). The response `id` is the report id; no support ticket is created or linked. Customers name the worker with `workerId` and/or `bookingId`; if both are sent the worker must be the one on that booking, otherwise 404 SAFETY_TARGET_NOT_FOUND. Lateness, leaving early, wrong attendance and work quality are not safety reports: use a support ticket or the attendance flow.',
   })
   report(
     @Body() dto: CreateReportDto,
