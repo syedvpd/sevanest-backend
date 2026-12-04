@@ -664,6 +664,22 @@ export class InterviewService {
     ) {
       throw this.invalidBooking(booking, 'schedule an interview or trial');
     }
+    if (
+      booking.workerId &&
+      typeof this.repo.lockWorkerInterviews === 'function' &&
+      typeof this.repo.hasConfirmedOverlap === 'function'
+    ) {
+      await this.repo.lockWorkerInterviews(booking.workerId, tx);
+      if (
+        await this.repo.hasConfirmedOverlap(booking.workerId, s.id, at, INTERVIEW_SLOT_MINUTES, tx)
+      ) {
+        throw new DomainException(
+          BookingErrorCode.INTERVIEW_CONFLICT,
+          'This time overlaps another confirmed interview or trial for the worker',
+          HttpStatus.CONFLICT,
+        );
+      }
+    }
     await this.bookings.moveForInterview(
       booking,
       {

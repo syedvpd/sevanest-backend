@@ -282,4 +282,33 @@ export class InterviewRepository {
       },
     });
   }
+
+  /** Serialises concurrent interview confirmations for the same worker without locking worker_profiles. */
+  async lockWorkerInterviews(workerId: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`worker-interviews:${workerId}`}, 0))`;
+  }
+
+  /** True when another CONFIRMED interview/trial for this worker overlaps `[at, at + durationMinutes)`. */
+  async hasConfirmedOverlap(
+    workerId: string,
+    excludeInterviewId: string,
+    at: Date,
+    durationMinutes: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const windowMs = durationMinutes * 60_000;
+    const conflict = await tx.interviewTrial.findFirst({
+      where: {
+        id: { not: excludeInterviewId },
+        status: 'CONFIRMED',
+        scheduledAt: {
+          gt: new Date(at.getTime() - windowMs),
+          lt: new Date(at.getTime() + windowMs),
+        },
+        booking: { workerId },
+      },
+      select: { id: true },
+    });
+    return conflict !== null;
+  }
 }
