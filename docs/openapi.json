@@ -23100,6 +23100,20 @@
         "operationId": "AdminPaymentsController_exportCsv",
         "parameters": [
           {
+            "name": "format",
+            "required": false,
+            "in": "query",
+            "description": "Operations uses readable headers, major currency units and India timestamps.",
+            "schema": {
+              "default": "reference",
+              "type": "string",
+              "enum": [
+                "reference",
+                "operations"
+              ]
+            }
+          },
+          {
             "name": "from",
             "required": true,
             "in": "query",
@@ -23117,20 +23131,6 @@
             "schema": {
               "example": "2026-10-31",
               "type": "string"
-            }
-          },
-          {
-            "name": "format",
-            "required": false,
-            "in": "query",
-            "description": "Operations uses readable headers, major currency units and India timestamps.",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "reference",
-                "operations"
-              ],
-              "default": "reference"
             }
           }
         ],
@@ -25229,7 +25229,7 @@
     },
     "/safety/reports": {
       "post": {
-        "description": "Staff are alerted. `alsoBlock: true` blocks them as well. Send `Idempotency-Key` so a retry returns the first report (header `Idempotent-Replay: true`) instead of filing a second one. `reasonCode` is the machine-readable reason; `note` (max 1000) is the free-text account for staff; `reason` (max 500) is only the text kept with the block when `alsoBlock` is true (the reason code is kept if it is absent). The response `id` is the report id; no support ticket is created or linked. Customers name the worker with `workerId` and/or `bookingId`; if both are sent the worker must be the one on that booking, otherwise 404 SAFETY_TARGET_NOT_FOUND. Lateness, leaving early, wrong attendance and work quality are not safety reports: use a support ticket or the attendance flow.",
+        "description": "Staff are alerted. `alsoBlock: true` blocks them as well. Send `Idempotency-Key` so a retry returns the first report (header `Idempotent-Replay: true`) instead of filing a second one. `reasonCode` is the machine-readable reason; `note` (max 600) is the free-text account for staff; `reason` (max 500) is only the text kept with the block when `alsoBlock` is true (the reason code is kept if it is absent). The response `id` is the report id; no support ticket is created or linked. Customers name the worker with `workerId` and/or `bookingId`; if both are sent the worker must be the one on that booking, otherwise 404 SAFETY_TARGET_NOT_FOUND. Lateness, leaving early, wrong attendance and work quality are not safety reports: use a support ticket or the attendance flow.",
         "operationId": "SafetyController_report",
         "parameters": [
           {
@@ -30305,6 +30305,7 @@
     },
     "/admin/verification/checks/{checkId}/recheck": {
       "post": {
+        "description": "Opens replacement uploads while the explicitly rechecked check remains unclaimed. The worker receives VERIFICATION_RECHECK_REQUESTED in the inbox and via configured push delivery, routed to the check ID. The worker confirms replacement documents and submits the check back to SUBMITTED; a claimed ordinary review remains immutable to the worker.",
         "operationId": "AdminVerificationController_recheck",
         "parameters": [
           {
@@ -30416,8 +30417,7 @@
         "summary": "Re-verify an approved check (APPROVED back to IN_REVIEW; the worker stops counting as verified at once)",
         "tags": [
           "Admin - Verification"
-        ],
-        "description": "Opens replacement uploads while the explicitly rechecked check remains unclaimed. The worker receives VERIFICATION_RECHECK_REQUESTED in the inbox and via configured push delivery, routed to the check ID. The worker confirms replacement documents and submits the check back to SUBMITTED; a claimed ordinary review remains immutable to the worker."
+        ]
       }
     },
     "/admin/verification/documents/{documentId}/link": {
@@ -30745,6 +30745,240 @@
           }
         ],
         "summary": "Final verification sign-off (every required check approved, then a supervisor accepts the worker)",
+        "tags": [
+          "Admin - Verification"
+        ]
+      }
+    },
+    "/admin/workers/{workerId}/reject": {
+      "post": {
+        "description": "Body { reason } (trimmed, 1-1000 characters). Requires worker.reject (Operations Admin or Super Admin by default). One atomic application decision; preserves all checks and documents. 409 APPLICATION_NOT_PENDING for a signed-off/activated worker; 422 PROFILE_NOT_SUBMITTED for drafts. Identical retries are no-ops; changed reason on an existing rejection returns 409 APPLICATION_ALREADY_REJECTED.",
+        "operationId": "AdminWorkerActivationController_rejectWorker",
+        "parameters": [
+          {
+            "name": "workerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerApplicationDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerApplicationDecisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or failed validation (VALIDATION_FAILED, BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked access token (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account type, role or permission does not allow this (FORBIDDEN), or the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to someone else (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (RATE_LIMITED); retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_ERROR); the body carries a requestId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency (database, Redis or a provider) is unavailable (SERVICE_UNAVAILABLE); safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a pending worker application, including one with no verification checks",
+        "tags": [
+          "Admin - Verification"
+        ]
+      }
+    },
+    "/admin/workers/{workerId}/reconsider": {
+      "post": {
+        "description": "Body { reason } (trimmed, 1-1000 characters). Clears only the application-level rejection and derives the current status from unchanged verification checks. Terminal check disqualification returns 422 CHECK_DISQUALIFIED. 409 APPLICATION_NOT_REJECTED if no application rejection exists.",
+        "operationId": "AdminWorkerActivationController_reconsiderWorker",
+        "parameters": [
+          {
+            "name": "workerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerApplicationDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerApplicationDecisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed or failed validation (VALIDATION_FAILED, BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked access token (UNAUTHENTICATED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The account type, role or permission does not allow this (FORBIDDEN), or the account is suspended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such resource, or it belongs to someone else (NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (RATE_LIMITED); retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (INTERNAL_ERROR); the body carries a requestId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A dependency (database, Redis or a provider) is unavailable (SERVICE_UNAVAILABLE); safe to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reconsider a worker application rejection (Super Admin only)",
         "tags": [
           "Admin - Verification"
         ]
@@ -38564,240 +38798,6 @@
           "health"
         ]
       }
-    },
-    "/admin/workers/{workerId}/reject": {
-      "post": {
-        "description": "Body { reason } (trimmed, 1-1000 characters). Requires worker.reject (Operations Admin or Super Admin by default). One atomic application decision; preserves all checks and documents. 409 APPLICATION_NOT_PENDING for a signed-off/activated worker; 422 PROFILE_NOT_SUBMITTED for drafts. Identical retries are no-ops; changed reason on an existing rejection returns 409 APPLICATION_ALREADY_REJECTED.",
-        "operationId": "AdminWorkerActivationController_rejectWorker",
-        "parameters": [
-          {
-            "name": "workerId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkerApplicationDecisionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkerApplicationDecisionResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is malformed or failed validation (VALIDATION_FAILED, BAD_REQUEST).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, expired or revoked access token (UNAUTHENTICATED).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The account type, role or permission does not allow this (FORBIDDEN), or the account is suspended.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such resource, or it belongs to someone else (NOT_FOUND).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests (RATE_LIMITED); retry later.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected server error (INTERNAL_ERROR); the body carries a requestId.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "A dependency (database, Redis or a provider) is unavailable (SERVICE_UNAVAILABLE); safe to retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Reject a pending worker application, including one with no verification checks",
-        "tags": [
-          "Admin - Verification"
-        ]
-      }
-    },
-    "/admin/workers/{workerId}/reconsider": {
-      "post": {
-        "description": "Body { reason } (trimmed, 1-1000 characters). Clears only the application-level rejection and derives the current status from unchanged verification checks. Terminal check disqualification returns 422 CHECK_DISQUALIFIED. 409 APPLICATION_NOT_REJECTED if no application rejection exists.",
-        "operationId": "AdminWorkerActivationController_reconsiderWorker",
-        "parameters": [
-          {
-            "name": "workerId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkerApplicationDecisionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkerApplicationDecisionResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request is malformed or failed validation (VALIDATION_FAILED, BAD_REQUEST).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, expired or revoked access token (UNAUTHENTICATED).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The account type, role or permission does not allow this (FORBIDDEN), or the account is suspended.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such resource, or it belongs to someone else (NOT_FOUND).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too many requests (RATE_LIMITED); retry later.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected server error (INTERNAL_ERROR); the body carries a requestId.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "A dependency (database, Redis or a provider) is unavailable (SERVICE_UNAVAILABLE); safe to retry.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Reconsider a worker application rejection (Super Admin only)",
-        "tags": [
-          "Admin - Verification"
-        ]
-      }
     }
   },
   "info": {
@@ -41747,6 +41747,17 @@
             "type": "number",
             "nullable": true
           },
+          "chargePeriod": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HOURLY",
+              "DAILY",
+              "SHIFT",
+              "MONTHLY",
+              "ONE_TIME"
+            ]
+          },
           "availableDays": {
             "type": "array",
             "items": {
@@ -41783,6 +41794,7 @@
         "required": [
           "engagementPreference",
           "expectedSalary",
+          "chargePeriod",
           "availableDays",
           "shiftPreference",
           "timeWindows"
@@ -41937,6 +41949,18 @@
             "type": "number",
             "nullable": true,
             "description": "Expected pay in rupees for this arrangement."
+          },
+          "chargePeriod": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "HOURLY",
+              "DAILY",
+              "SHIFT",
+              "MONTHLY",
+              "ONE_TIME"
+            ],
+            "description": "Persistent pay basis/period for expectedSalary (e.g. MONTHLY, DAILY, HOURLY)."
           },
           "availableDays": {
             "type": "array",
@@ -47292,7 +47316,7 @@
           },
           "note": {
             "type": "string",
-            "maxLength": 1000,
+            "maxLength": 600,
             "description": "The reporter's own words about what happened. Staff only; never returned to the other person."
           },
           "alsoBlock": {
@@ -48492,6 +48516,22 @@
           "availableTo"
         ]
       },
+      "ApplicationRejectionView": {
+        "type": "object",
+        "properties": {
+          "rejectedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rejectedAt",
+          "reason"
+        ]
+      },
       "DocumentView": {
         "type": "object",
         "properties": {
@@ -48532,6 +48572,18 @@
       "CheckView": {
         "type": "object",
         "properties": {
+          "checkId": {
+            "type": "string",
+            "nullable": true
+          },
+          "isRecheckRequested": {
+            "type": "boolean"
+          },
+          "recheckRequestedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "checkType": {
             "type": "string",
             "enum": [
@@ -48620,21 +48672,12 @@
             "items": {
               "$ref": "#/components/schemas/DocumentView"
             }
-          },
-          "isRecheckRequested": {
-            "type": "boolean"
-          },
-          "recheckRequestedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "checkId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
+          "checkId",
+          "isRecheckRequested",
+          "recheckRequestedAt",
           "checkType",
           "rejectionCode",
           "rejectionMessage",
@@ -48647,10 +48690,7 @@
           "reviewedAt",
           "remarks",
           "recheckAt",
-          "documents",
-          "isRecheckRequested",
-          "recheckRequestedAt",
-          "checkId"
+          "documents"
         ]
       },
       "WorkerVerificationResponse": {
@@ -48858,6 +48898,18 @@
       "AdminCheckView": {
         "type": "object",
         "properties": {
+          "checkId": {
+            "type": "string",
+            "nullable": true
+          },
+          "isRecheckRequested": {
+            "type": "boolean"
+          },
+          "recheckRequestedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "checkType": {
             "type": "string",
             "enum": [
@@ -48985,9 +49037,6 @@
             "type": "string",
             "nullable": true
           },
-          "checkId": {
-            "type": "string"
-          },
           "reviewerUserId": {
             "type": "string",
             "nullable": true
@@ -49003,17 +49052,12 @@
             "items": {
               "$ref": "#/components/schemas/EventView"
             }
-          },
-          "isRecheckRequested": {
-            "type": "boolean"
-          },
-          "recheckRequestedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
           }
         },
         "required": [
+          "checkId",
+          "isRecheckRequested",
+          "recheckRequestedAt",
           "checkType",
           "rejectionCode",
           "rejectionMessage",
@@ -49033,12 +49077,9 @@
           "claimDueAt",
           "slaFlags",
           "decidedAt",
-          "checkId",
           "reviewerUserId",
           "claimedAt",
-          "history",
-          "isRecheckRequested",
-          "recheckRequestedAt"
+          "history"
         ]
       },
       "AdminWorkerVerificationResponse": {
@@ -49659,6 +49700,54 @@
             "maxLength": 1000
           }
         }
+      },
+      "WorkerApplicationDecisionResponse": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string"
+          },
+          "applicationStatus": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "UNDER_REVIEW",
+              "ACTION_REQUIRED",
+              "VERIFIED",
+              "ACTIVE",
+              "REJECTED"
+            ]
+          },
+          "applicationRejection": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationRejectionView"
+              }
+            ]
+          }
+        },
+        "required": [
+          "workerId",
+          "applicationStatus",
+          "applicationRejection"
+        ]
+      },
+      "WorkerApplicationDecisionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "Reason for the application decision; visible to the worker on rejection."
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "OnboardingStepView": {
         "type": "object",
@@ -51567,70 +51656,6 @@
             "description": "Also sent as the x-request-id response header; quote it to support."
           }
         }
-      },
-      "WorkerApplicationDecisionDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000,
-            "description": "Reason for the application decision; visible to the worker on rejection."
-          }
-        },
-        "required": [
-          "reason"
-        ]
-      },
-      "WorkerApplicationDecisionResponse": {
-        "type": "object",
-        "properties": {
-          "workerId": {
-            "type": "string"
-          },
-          "applicationStatus": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "SUBMITTED",
-              "UNDER_REVIEW",
-              "ACTION_REQUIRED",
-              "VERIFIED",
-              "ACTIVE",
-              "REJECTED"
-            ]
-          },
-          "applicationRejection": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ApplicationRejectionView"
-              }
-            ]
-          }
-        },
-        "required": [
-          "workerId",
-          "applicationStatus",
-          "applicationRejection"
-        ]
-      },
-      "ApplicationRejectionView": {
-        "type": "object",
-        "properties": {
-          "rejectedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "rejectedAt",
-          "reason"
-        ]
       }
     }
   }

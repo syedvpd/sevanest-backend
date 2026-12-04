@@ -1,5 +1,23 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-04 Complete Worker App Bug Sheet (BUG-001..065) Backend Fixes
+
+- Summary: Audited and verified all 65 Worker App bug-sheet entries (`docs/qa/worker-android-bugs-001-065-backend-report.md`: 10 `BACKEND_FIXED_AND_VERIFIED`, 18 `ALREADY_IMPLEMENTED_AND_VERIFIED`, 26 `FRONTEND_ONLY`, 3 `FRONTEND_INTEGRATION_REQUIRED`, 7 `EXTERNAL_DEPENDENCY_BLOCKED`, 1 `REQUIREMENT_CLARIFICATION`).
+- Fixes implemented:
+  1. **BUG-050 / BUG-065**: `VerificationService.submitCheck` now allows `PREVIOUS_EMPLOYMENT` submission when an uploaded Work Reference/Experience Letter document exists (`newDocuments > 0`), even without `previousEmployer` profile text.
+  2. **BUG-006 / BUG-007 / BUG-029 / BUG-064**: `PreviousEmployerDto.name` and `WorkerReferenceDto.name` enforce `@Matches(NAME)` (rejecting numeric digits); `WorkersService.update` rejects `emergencyContact.mobile` and `previousEmployer.mobile` matching the worker's own registered mobile number (`PATCH /workers/me` and `PATCH /admin/workers/:workerId`).
+  3. **BUG-037**: Additive migration `20261203120000_worker_charge_period` adds nullable `worker_work_preferences.charge_period`; `AvailabilityDto`, `AvailabilityRepository`, and `AvailabilityService` persist and return `chargePeriod` (`HOURLY | DAILY | SHIFT | MONTHLY | ONE_TIME`).
+  4. **BUG-058**: `CreateReportDto.note` enforces `@Length(1, 600)` (600-character upper bound).
+  5. **BUG-063**: `InterviewRepository.lockWorkerInterviews` + `hasConfirmedOverlap` and `InterviewService.schedule` reject overlapping `CONFIRMED` interviews for the same worker within 60 minutes (`409 INTERVIEW_CONFLICT`) while permitting adjacent back-to-back slots.
+- Evidence (2026-12-04 local):
+  - `npx prisma validate` — valid (exit 0); `npx prisma generate` — exit 0; `npm run check:migrations` — ok (`1 new migration(s) after origin/main`, exit 0); `npx prisma migrate deploy` on `sevanest_test` (57 migrations) — exit 0.
+  - `npm run typecheck` — 0 errors (exit 0); `npm run lint` — 0 errors (exit 0); `npm run build` — exit 0.
+  - `npx jest src/modules/workers/workers.bug-fixes.spec.ts` — 1/1 suite, 6/6 passed (exit 0).
+  - `npm run test:e2e -- --runInBand` — 2/2 suites, 29/29 passed (exit 0).
+  - `test/integration/worker.bug-sheet-fixes.int-spec.ts` (`EMBEDDED_WORKERS=false`, local Postgres `sevanest_test` & Redis) — 1/1 suite, 4/4 passed (exit 0).
+  - `docs/openapi.json` regenerated.
+- NOT verified: Full 83-suite `npm test` completion (running), full 79-suite `npm run test:integration` on a clean CI database, live Google Maps (`MAPS_PROVIDER=disabled`), live `SUPPORT_CONTACT_PHONE`, or commit/push/deployment (none performed).
+
 ## 2026-12-03 Operations CSV implementation and recheck release verification
 
 D-113 answers Q-145. The payment CSV regression initially failed because format=operations returned the raw reference header. After implementation, the focused local PostgreSQL run (gap.closing export test and verification.authorization suite) returned 6 passed, 33 skipped. The CSV test checks both formats, reference preservation, amount conversion, timestamp equivalence and invalid-format rejection. Live Render Swagger documents the recheck event and checkId/isRecheckRequested/recheckRequestedAt. NOT verified: authenticated Render role grants, physical-device FCM delivery, full regression suite, or frontend CSV consumption.
