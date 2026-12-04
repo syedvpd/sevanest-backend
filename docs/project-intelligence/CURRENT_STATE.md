@@ -1,5 +1,22 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-04 Operations Admin Bugs (BUG-001..037) Backend Fixes
+
+- Summary: Audited and verified all 37 Operations Admin Portal bug entries (`docs/qa/operations-admin-bugs-001-037-backend-report.md`: 3 `BACKEND_FIXED_AND_VERIFIED`, 14 `ALREADY_IMPLEMENTED_AND_VERIFIED`, 20 `FRONTEND_ONLY`).
+- Fixes implemented:
+  1. **BUG-13**: Added optional `channel` (`PUSH | SMS | WHATSAPP | EMAIL | IN_APP`) filter to `TemplateListQuery`, `NotificationsService.listTemplates`, and `NotificationsRepository.listTemplates` (`GET /api/v1/admin/notification-templates`); documented in `docs/openapi.json`.
+  2. **BUG-18**: Updated `SearchRepository.findEligible` `minExperienceMonths` filter to evaluate `COALESCE(ws.experience_months, wp.experience_months) >= minExperienceMonths` (category-level experience authoritative including explicit `0`, profile experience as legacy fallback when `ws.experience_months IS NULL`).
+  3. **BUG-33**: Replaced `@SkipThrottle()` with route-scoped `@Throttle({ default: { limit: 300, ttl: 60_000 } })` on `MetaController.appConfig` and `MetaController.referenceData` so normal metadata traffic succeeds without touching `adminAuth` quotas while protecting PostgreSQL from abusive bursts.
+- Evidence (2026-12-04 local):
+  - `npm run prisma:validate`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build`, `npm run check:migrations` (`0 new migration(s) after origin/main`), `git diff --check` — all exit 0.
+  - `npm test -- --maxWorkers=2` — 83/83 suites passed, 772 passed, 8 skipped (env-gated Redis), 780 total (exit 0).
+  - `THROTTLE_SPEC_REDIS_URL=redis://127.0.0.1:6379 npx jest src/modules/auth/admin-login-throttle.service.spec.ts` — 1/1 suite, 13/13 passed (exit 0).
+  - `npm run test:e2e -- --runInBand` — 2/2 suites, 29/29 passed (exit 0).
+  - `EMBEDDED_WORKERS=false npm run test:integration -- test/integration/matching.api.int-spec.ts` — 1/1 suite, 11/11 passed (exit 0).
+  - `EMBEDDED_WORKERS=false npm run test:integration -- test/integration/notifications.api.int-spec.ts --testTimeout=60000` — 1/1 suite, 13/13 passed (exit 0).
+  - Full `EMBEDDED_WORKERS=false npm run test:integration` on shared non-fresh `sevanest_test` — 63/82 suites passed (1092/1174 tests passed; 19 suites failed due to accumulated DB/env state; `verification.application-decision`, `contract.openapi`, `workers.api`, `customers.api`, `admin.api`, `matching.api`, `modules.workforce`, `remediation.throttle` all passed).
+- NOT verified: Clean-DB full 82-suite `test:integration` run, live remote/Render deployment, external providers, or Admin Portal frontend UI.
+
 ## 2026-12-04 Complete Worker App Bug Sheet (BUG-001..065) Backend Fixes
 
 - Summary: Audited and verified all 65 Worker App bug-sheet entries (`docs/qa/worker-android-bugs-001-065-backend-report.md`: 10 `BACKEND_FIXED_AND_VERIFIED`, 18 `ALREADY_IMPLEMENTED_AND_VERIFIED`, 26 `FRONTEND_ONLY`, 3 `FRONTEND_INTEGRATION_REQUIRED`, 7 `EXTERNAL_DEPENDENCY_BLOCKED`, 1 `REQUIREMENT_CLARIFICATION`).

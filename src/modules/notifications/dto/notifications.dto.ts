@@ -100,6 +100,11 @@ export class TemplateListQuery extends PageQueryDto {
   @IsOptional()
   @Matches(/^[A-Z][A-Z0-9_]{1,59}$/)
   eventCode?: string;
+
+  @ApiPropertyOptional({ enum: CHANNELS })
+  @IsOptional()
+  @IsEnum(CHANNELS)
+  channel?: (typeof CHANNELS)[number];
 }
 
 export class DeliveryListQuery extends PageQueryDto {

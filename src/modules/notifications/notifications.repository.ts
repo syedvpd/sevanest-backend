@@ -86,11 +86,14 @@ export class NotificationsRepository {
   }
 
   async listTemplates(
-    filter: { eventCode?: string },
+    filter: { eventCode?: string; channel?: Channel },
     skip: number,
     take: number,
   ): Promise<{ items: TemplateRecord[]; total: number }> {
-    const where = filter.eventCode ? { eventCode: filter.eventCode } : {};
+    const where: Prisma.NotificationTemplateWhereInput = {
+      ...(filter.eventCode ? { eventCode: filter.eventCode } : {}),
+      ...(filter.channel ? { channel: filter.channel } : {}),
+    };
     const [items, total] = await Promise.all([
       this.prisma.notificationTemplate.findMany({
         where,

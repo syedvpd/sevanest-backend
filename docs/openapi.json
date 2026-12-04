@@ -4858,6 +4858,15 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive name, worker UUID fragment, application reference, or exact mobile.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "onboardingStatus",
             "required": false,
             "in": "query",
@@ -19880,6 +19889,21 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PUSH",
+                "SMS",
+                "WHATSAPP",
+                "EMAIL",
+                "IN_APP"
+              ]
             }
           }
         ],

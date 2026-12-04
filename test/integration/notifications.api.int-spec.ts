@@ -160,6 +160,19 @@ describe('Notifications (integration)', () => {
           where: { entityId: ok.body.id, action: { startsWith: 'notification_template.' } },
         }),
       ).toBe(2);
+
+      const whatsappOnly = await as(api, admin)
+        .get(`${T}?eventCode=INTERVIEW_TRIAL_SCHEDULED&channel=WHATSAPP&limit=50`)
+        .expect(200);
+      expect(whatsappOnly.body.data.length).toBeGreaterThanOrEqual(1);
+      expect(
+        whatsappOnly.body.data.every((t: { channel: string }) => t.channel === 'WHATSAPP'),
+      ).toBe(true);
+      const smsOnly = await as(api, admin)
+        .get(`${T}?eventCode=INTERVIEW_TRIAL_SCHEDULED&channel=SMS&limit=50`)
+        .expect(200);
+      expect(smsOnly.body.data.every((t: { channel: string }) => t.channel === 'SMS')).toBe(true);
+      await as(api, admin).get(`${T}?channel=INVALID_CHANNEL`).expect(400);
     });
   });
 

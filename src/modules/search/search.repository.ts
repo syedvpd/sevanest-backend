@@ -376,7 +376,12 @@ export class SearchRepository {
       );
     }
     if (c.minExperienceMonths !== undefined) {
-      conditions.push(Prisma.sql`wp.experience_months >= ${c.minExperienceMonths}`);
+      conditions.push(
+        Prisma.sql`COALESCE(
+          (SELECT ws.experience_months FROM worker_skills ws WHERE ws.worker_id = wp.id AND ws.category_id = ${c.categoryId}::uuid),
+          wp.experience_months
+        ) >= ${c.minExperienceMonths}`,
+      );
     }
     if (c.minRating !== undefined) {
       conditions.push(

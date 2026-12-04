@@ -27,6 +27,7 @@ describe('Throttling (e2e)', () => {
     expect(res.headers['access-control-expose-headers']?.toLowerCase()).toContain('retry-after');
 
     for (let i = 0; i < 6; i++) await http().get('/health/live').expect(200);
+    for (let i = 0; i < 6; i++) await http().get('/api/v1/app-config').expect(200);
   });
 
   it('uses isolated adminAuth rate-limit buckets for admin login and password change with standard Retry-After headers', async () => {

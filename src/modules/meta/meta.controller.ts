@@ -1,5 +1,6 @@
 import { Controller, Get, Header } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { ApiModelResponse } from '../../common/swagger/api-responses';
 import { LegalCurrentView } from '../legal/legal.dto';
 import { Public } from '../../common/decorators/auth.decorators';
@@ -157,6 +158,7 @@ export class MetaController {
   @Get('app-config')
   @ApiModelResponse(AppConfigView)
   @Public()
+  @Throttle({ default: { limit: 300, ttl: 60_000 } })
   @Header('Cache-Control', 'public, max-age=60')
   @ApiOperation({
     summary: 'Update policy, maintenance flag, legal versions and support contact (no sign-in)',
@@ -216,6 +218,7 @@ export class MetaController {
   @Get('reference-data')
   @ApiModelResponse(ReferenceDataView)
   @Public()
+  @Throttle({ default: { limit: 300, ttl: 60_000 } })
   @Header('Cache-Control', 'public, max-age=300')
   @ApiOperation({
     summary:

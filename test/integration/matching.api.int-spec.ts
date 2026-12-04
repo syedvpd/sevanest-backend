@@ -121,6 +121,154 @@ describe('Matching API (integration)', () => {
       ]);
       expect(ids((await match(requirement({ language: 'fr' }))).body)).toEqual([]);
       expect(ids((await match(requirement({ minExperienceMonths: 37 }))).body)).toEqual([]);
+
+      // BUG-18: authoritative category-level experience with legacy profile fallback and explicit zero handling.
+      const cookCategory = await api.prisma.serviceCategory.findUniqueOrThrow({
+        where: { code: 'COOK' },
+      });
+      const houseMaidCategory = await api.prisma.serviceCategory.findUniqueOrThrow({
+        where: { code: 'HOUSE_MAID' },
+      });
+      await api.prisma.workerSkill.upsert({
+        where: {
+          workerId_categoryId: { workerId: wrongLanguage.workerId, categoryId: cookCategory.id },
+        },
+        create: {
+          workerId: wrongLanguage.workerId,
+          categoryId: cookCategory.id,
+          experienceMonths: 2,
+        },
+        update: { experienceMonths: 2 },
+      });
+
+      try {
+        // 1 & 2. Overall experience above threshold (60) does NOT qualify when category experience (2) is below threshold (24).
+        await api.prisma.workerProfile.update({
+          where: { id: wrongLanguage.workerId },
+          data: { experienceMonths: 60 },
+        });
+        await api.prisma.workerSkill.update({
+          where: {
+            workerId_categoryId: {
+              workerId: wrongLanguage.workerId,
+              categoryId: houseMaidCategory.id,
+            },
+          },
+          data: { experienceMonths: 2 },
+        });
+        expect(
+          ids((await match(requirement({ language: 'te', minExperienceMonths: 24 }))).body),
+        ).toEqual([]);
+
+        // 3. Category experience at/above threshold (24) qualifies even when overall profile experience is null.
+        await api.prisma.workerProfile.update({
+          where: { id: wrongLanguage.workerId },
+          data: { experienceMonths: null },
+        });
+        await api.prisma.workerSkill.update({
+          where: {
+            workerId_categoryId: {
+              workerId: wrongLanguage.workerId,
+              categoryId: houseMaidCategory.id,
+            },
+          },
+          data: { experienceMonths: 24 },
+        });
+        expect(
+          ids((await match(requirement({ language: 'te', minExperienceMonths: 24 }))).body),
+        ).toEqual([wrongLanguage.workerId]);
+
+        // 4. Category experience explicitly 0 is NOT overridden by overall experience (60).
+        await api.prisma.workerProfile.update({
+          where: { id: wrongLanguage.workerId },
+          data: { experienceMonths: 60 },
+        });
+        await api.prisma.workerSkill.update({
+          where: {
+            workerId_categoryId: {
+              workerId: wrongLanguage.workerId,
+              categoryId: houseMaidCategory.id,
+            },
+          },
+          data: { experienceMonths: 0 },
+        });
+        expect(
+          ids((await match(requirement({ language: 'te', minExperienceMonths: 1 }))).body),
+        ).toEqual([]);
+        expect(ids((await match(requirement({ language: 'te' }))).body)).toEqual([
+          wrongLanguage.workerId,
+        ]);
+
+        // 5. Category experience null falls back to legacy profile experience (36).
+        await api.prisma.workerProfile.update({
+          where: { id: wrongLanguage.workerId },
+          data: { experienceMonths: 36 },
+        });
+        await api.prisma.workerSkill.update({
+          where: {
+            workerId_categoryId: {
+              workerId: wrongLanguage.workerId,
+              categoryId: houseMaidCategory.id,
+            },
+          },
+          data: { experienceMonths: null },
+        });
+        expect(
+          ids((await match(requirement({ language: 'te', minExperienceMonths: 24 }))).body),
+        ).toEqual([wrongLanguage.workerId]);
+
+        // 6 & 7. Multiple categories (HOUSE_MAID=36 vs COOK=2) + combined Telugu/locality/category/minExperience filters.
+        await api.prisma.workerSkill.update({
+          where: {
+            workerId_categoryId: {
+              workerId: wrongLanguage.workerId,
+              categoryId: houseMaidCategory.id,
+            },
+          },
+          data: { experienceMonths: 36 },
+        });
+        expect(
+          ids(
+            (
+              await match(
+                requirement({ category: 'HOUSE_MAID', language: 'te', minExperienceMonths: 24 }),
+              )
+            ).body,
+          ),
+        ).toEqual([wrongLanguage.workerId]);
+        expect(
+          ids(
+            (
+              await match(
+                requirement({ category: 'COOK', language: 'te', minExperienceMonths: 24 }),
+              )
+            ).body,
+          ),
+        ).toEqual([]);
+        expect(
+          ids(
+            (await match(requirement({ category: 'COOK', language: 'te', minExperienceMonths: 1 })))
+              .body,
+          ),
+        ).toEqual([wrongLanguage.workerId]);
+      } finally {
+        await api.prisma.workerProfile.update({
+          where: { id: wrongLanguage.workerId },
+          data: { experienceMonths: 36 },
+        });
+        await api.prisma.workerSkill.update({
+          where: {
+            workerId_categoryId: {
+              workerId: wrongLanguage.workerId,
+              categoryId: houseMaidCategory.id,
+            },
+          },
+          data: { experienceMonths: null },
+        });
+        await api.prisma.workerSkill.deleteMany({
+          where: { workerId: wrongLanguage.workerId, categoryId: cookCategory.id },
+        });
+      }
     });
 
     it('cannot be used to reach workers that are unverified, in draft, or suspended', async () => {
@@ -217,6 +365,7 @@ describe('Matching API (integration)', () => {
         { category: 'house' },
         { language: 'HINDI' },
         { minExperienceMonths: -3 },
+        { minExperienceMonths: 0 },
       ]) {
         expect((await match(requirement(bad))).status).toBe(400);
       }

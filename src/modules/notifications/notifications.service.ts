@@ -630,7 +630,7 @@ export class NotificationsService implements OnModuleInit {
 
   async listTemplates(query: TemplateListQuery): Promise<Page<TemplateView>> {
     const { items, total } = await this.repository.listTemplates(
-      { eventCode: query.eventCode },
+      { eventCode: query.eventCode, channel: query.channel },
       skipFor(query),
       query.limit,
     );
