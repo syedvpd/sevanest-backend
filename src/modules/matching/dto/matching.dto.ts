@@ -51,11 +51,11 @@ export class MatchRequirementDto extends PageQueryDto {
   @Matches(LANGUAGE_CODE, { message: 'language must be a language code such as "hi"' })
   language?: string;
 
-  @ApiPropertyOptional({ minimum: 0 })
+  @ApiPropertyOptional({ minimum: 1, description: 'Omit when no minimum is required.' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(0)
+  @Min(1)
   @Max(1200)
   minExperienceMonths?: number;
 }

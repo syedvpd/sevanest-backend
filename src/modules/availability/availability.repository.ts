@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import type { EngagementPreference } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { activeWorkerCondition } from '../verification/verification-eligibility';
 import type { TimeWindowMinutes } from './domain/time-windows';
 
 type Db = Prisma.TransactionClient | PrismaService;
@@ -92,6 +93,22 @@ export class AvailabilityRepository {
       this.prisma.serviceArea.count({ where }),
     ]);
     return { items, total };
+  }
+
+  /** Distinct workers who currently qualify for matching in each preferred service area. */
+  async activeWorkerCountsByArea(areaIds: string[]): Promise<Map<string, number>> {
+    if (areaIds.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<Array<{ areaId: string; count: number }>>(Prisma.sql`
+      SELECT wpa.area_id AS "areaId", count(DISTINCT wp.id)::int AS count
+      FROM worker_preferred_areas wpa
+      JOIN worker_profiles wp ON wp.id = wpa.worker_id
+      JOIN users u ON u.id = wp.user_id
+      WHERE wpa.area_id = ANY(${areaIds}::uuid[])
+        AND wp.onboarding_status = 'SUBMITTED'
+        AND u.type = 'WORKER' AND u.status = 'ACTIVE'
+        AND ${activeWorkerCondition('wp.id')}
+      GROUP BY wpa.area_id`);
+    return new Map(rows.map((row) => [row.areaId, row.count]));
   }
 
   createArea(

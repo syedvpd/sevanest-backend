@@ -13,7 +13,7 @@ export interface DashboardView {
     complaints?: { open: number; inProgress: number; escalated: number; unassigned: number };
     replacements?: { requested: number; approved: number };
     collections?: Array<{ currency: string; todayMinor: number; monthToDateMinor: number }>;
-    alerts?: { open: number; critical: number; warning: number };
+    alerts?: { open: number; critical: number; warning: number; info: number };
   };
 }
 

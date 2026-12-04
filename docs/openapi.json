@@ -14028,6 +14028,15 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive booking/customer/worker UUID fragment, customer or worker name, operational area or booking address locality.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "customerUserId",
             "required": false,
             "in": "query",
@@ -41636,6 +41645,10 @@
           "isEnabled": {
             "type": "boolean"
           },
+          "verifiedActiveWorkerCount": {
+            "type": "number",
+            "description": "Distinct verified, signed-off, activated workers who prefer this area."
+          },
           "centerLatitude": {
             "type": "number",
             "nullable": true
@@ -41662,6 +41675,7 @@
           "name",
           "city",
           "isEnabled",
+          "verifiedActiveWorkerCount",
           "centerLatitude",
           "centerLongitude",
           "radiusMeters",
@@ -48529,7 +48543,8 @@
           },
           "minExperienceMonths": {
             "type": "number",
-            "minimum": 0
+            "minimum": 1,
+            "description": "Omit when no minimum is required."
           }
         },
         "required": [

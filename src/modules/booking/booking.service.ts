@@ -778,6 +778,7 @@ export class BookingService {
       {
         customerUserId: query.customerUserId,
         workerId: query.workerId,
+        search: query.search,
         ...this.filterOf(query),
       },
       skipFor(query),

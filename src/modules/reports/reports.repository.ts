@@ -385,13 +385,16 @@ export class ReportsRepository {
   /** Unresolved staff alerts visible to a caller holding `permissions`, by severity. */
   openAlerts(
     permissions: readonly string[],
-  ): Promise<{ open: number; critical: number; warning: number }> {
+  ): Promise<{ open: number; critical: number; warning: number; info: number }> {
     return this.readOnly(async (db) => {
-      const rows = await db.$queryRaw<Array<{ open: number; critical: number; warning: number }>>(
+      const rows = await db.$queryRaw<
+        Array<{ open: number; critical: number; warning: number; info: number }>
+      >(
         Prisma.sql`
         SELECT count(*)::int AS open,
                (count(*) FILTER (WHERE severity = 'CRITICAL'))::int AS critical,
-               (count(*) FILTER (WHERE severity = 'WARNING'))::int AS warning
+               (count(*) FILTER (WHERE severity = 'WARNING'))::int AS warning,
+               (count(*) FILTER (WHERE severity = 'INFO'))::int AS info
         FROM admin_alerts
         WHERE status <> 'RESOLVED'
           AND (required_permission IS NULL OR required_permission = ANY(${[...permissions]}::text[]))`,
@@ -400,6 +403,7 @@ export class ReportsRepository {
         open: rows[0]?.open ?? 0,
         critical: rows[0]?.critical ?? 0,
         warning: rows[0]?.warning ?? 0,
+        info: rows[0]?.info ?? 0,
       };
     });
   }

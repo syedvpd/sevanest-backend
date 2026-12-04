@@ -8,6 +8,7 @@ import {
   loginWithOtp,
   unique,
 } from '../support/api-app';
+import { approveCheck, onboardWorker, setRequiredChecks } from '../support/workforce';
 
 const UNKNOWN_ID = '00000000-0000-7000-8000-000000000000';
 
@@ -80,6 +81,42 @@ describe('Availability API (integration)', () => {
 
   describe('service areas (master)', () => {
     const base = '/api/v1/admin/service-areas';
+
+    it('counts only verified active workers in their preferred area', async () => {
+      const previous = await api.prisma.verificationRequirement.findMany({
+        select: { checkType: true },
+      });
+      await setRequiredChecks(api, superAdmin, ['IDENTITY']);
+      try {
+        const area = await newArea();
+        const other = await newArea();
+        const active = await onboardWorker(api, { areaIds: [area.id] });
+        await onboardWorker(api, { areaIds: [area.id] });
+        await approveCheck(api, superAdmin, active, 'IDENTITY');
+
+        const list = await as(superAdmin)
+          .get(`${base}?city=${encodeURIComponent(area.city)}`)
+          .expect(200);
+        const byId = new Map(
+          (list.body.data as Array<{ id: string; verifiedActiveWorkerCount: number }>).map(
+            (row) => [row.id, row.verifiedActiveWorkerCount],
+          ),
+        );
+        expect(byId.get(area.id)).toBe(1);
+        expect((await as(superAdmin).get(`${base}/${area.id}`).expect(200)).body).toMatchObject({
+          verifiedActiveWorkerCount: 1,
+        });
+        expect((await as(superAdmin).get(`${base}/${other.id}`).expect(200)).body).toMatchObject({
+          verifiedActiveWorkerCount: 0,
+        });
+      } finally {
+        await setRequiredChecks(
+          api,
+          superAdmin,
+          previous.map((row) => row.checkType),
+        );
+      }
+    });
 
     it('lets an admin add an area (audited) that customers and workers can then read', async () => {
       const city = `City ${unique()}`;

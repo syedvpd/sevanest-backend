@@ -33,10 +33,14 @@ export function toPublicArea(area: AreaRecord): ServiceAreaResponse {
   return { id: area.id, name: area.name, city: area.city };
 }
 
-function toAdminArea(area: AreaRecord): AdminServiceAreaResponse {
+function toAdminArea(
+  area: AreaRecord,
+  verifiedActiveWorkerCount: number,
+): AdminServiceAreaResponse {
   return {
     ...toPublicArea(area),
     isEnabled: area.isEnabled,
+    verifiedActiveWorkerCount,
     centerLatitude: area.centerLatitude,
     centerLongitude: area.centerLongitude,
     radiusMeters: area.radiusMeters,
@@ -218,8 +222,9 @@ export class ServiceAreasService {
       skipFor(query),
       query.limit,
     );
+    const counts = await this.repository.activeWorkerCountsByArea(items.map((area) => area.id));
     return {
-      data: items.map(toAdminArea),
+      data: items.map((area) => toAdminArea(area, counts.get(area.id) ?? 0)),
       meta: { page: query.page, limit: query.limit, total },
     };
   }
@@ -229,7 +234,8 @@ export class ServiceAreasService {
     if (!area) {
       throw this.notFound();
     }
-    return toAdminArea(area);
+    const counts = await this.repository.activeWorkerCountsByArea([id]);
+    return toAdminArea(area, counts.get(id) ?? 0);
   }
 
   async adminCreate(
@@ -266,7 +272,7 @@ export class ServiceAreasService {
         );
         return area;
       });
-      return toAdminArea(created);
+      return toAdminArea(created, 0);
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw this.duplicate();
@@ -326,7 +332,8 @@ export class ServiceAreasService {
         }
         return after;
       });
-      return toAdminArea(updated);
+      const counts = await this.repository.activeWorkerCountsByArea([id]);
+      return toAdminArea(updated, counts.get(id) ?? 0);
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw this.duplicate();

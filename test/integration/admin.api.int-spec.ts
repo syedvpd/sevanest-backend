@@ -415,6 +415,13 @@ describe('Admin API (integration)', () => {
       expect(res.body.sections.pendingKyc.submitted).toBe(
         await api.prisma.workerVerificationCheck.count({ where: { status: 'SUBMITTED' } }),
       );
+      const alerts = res.body.sections.alerts as {
+        open: number;
+        critical: number;
+        warning: number;
+        info: number;
+      };
+      expect(alerts.open).toBe(alerts.critical + alerts.warning + alerts.info);
     });
 
     it('shows each role only the slice its permissions already allow', async () => {

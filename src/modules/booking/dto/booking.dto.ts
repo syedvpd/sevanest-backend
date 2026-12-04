@@ -261,6 +261,16 @@ export class BookingFilterQuery extends BookingListQuery {
 }
 
 export class AdminBookingListQuery extends BookingFilterQuery {
+  @ApiPropertyOptional({
+    description:
+      'Case-insensitive booking/customer/worker UUID fragment, customer or worker name, operational area or booking address locality.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(2, 100)
+  search?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

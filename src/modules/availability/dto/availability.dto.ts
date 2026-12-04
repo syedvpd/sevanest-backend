@@ -354,6 +354,10 @@ export class ServiceAreaResponse {
 
 export class AdminServiceAreaResponse extends ServiceAreaResponse {
   @ApiProperty() isEnabled!: boolean;
+  @ApiProperty({
+    description: 'Distinct verified, signed-off, activated workers who prefer this area.',
+  })
+  verifiedActiveWorkerCount!: number;
   @ApiProperty({ nullable: true, type: Number }) centerLatitude!: number | null;
   @ApiProperty({ nullable: true, type: Number }) centerLongitude!: number | null;
   @ApiProperty({ nullable: true, type: Number }) radiusMeters!: number | null;

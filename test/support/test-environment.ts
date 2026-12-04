@@ -16,6 +16,10 @@ export function applyTestEnvironment(overrides: Record<string, string> = {}): vo
     ADMIN_AUTH_THROTTLE_LIMIT: '1000',
     // Test-only values. They are NOT approved business values (OTP/lockout limits are open decisions, Q-12).
     OTP_HMAC_SECRET: 'test-only-otp-hmac-key-0123456789-abcdefghij',
+    // Do not inherit staging/demo OTP bypasses from a developer's .env.
+    // Dedicated integration specs opt in explicitly after loading this fixture.
+    ALLOW_TEST_OTP: 'false',
+    DEMO_OTP_ACCEPT_ANY: 'false',
     SMS_PROVIDER: 'memory',
     // Test-only KYC document settings (Q-12 is open).
     STORAGE_PROVIDER: 'memory',

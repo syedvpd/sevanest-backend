@@ -683,8 +683,37 @@ describe('Workers API (integration)', () => {
       ['limit 101', 'limit=101'],
       ['bad status', 'onboardingStatus=APPROVED'],
       ['bad category id', 'categoryId=nope'],
+      ['short search', 'search=x'],
     ])('rejects %s', async (_n, query) => {
       expect((await as(superAdmin).get(`${base}?${query}`)).status).toBe(400);
+    });
+
+    it('searches full and partial worker IDs, reference, name and mobile with pagination', async () => {
+      const worker = await newWorker();
+      const reference = `SEVA${unique()}`;
+      await api.prisma.workerProfile.update({
+        where: { id: worker.workerId },
+        data: { applicationReference: reference },
+      });
+      for (const search of [
+        worker.workerId,
+        worker.workerId.slice(0, 8),
+        worker.workerId.slice(-8),
+        worker.workerId.slice(14, 22),
+        reference.toLowerCase(),
+        'Ramesh Kumar',
+        worker.mobile.slice(3),
+      ]) {
+        const result = await as(superAdmin).get(
+          `${base}?search=${encodeURIComponent(search)}&page=1&limit=100`,
+        );
+        expect(result.status).toBe(200);
+        expect(result.body.data.map((row: { id: string }) => row.id)).toContain(worker.workerId);
+        expect(result.body.meta.total).toBeGreaterThanOrEqual(1);
+      }
+      const none = await as(superAdmin).get(`${base}?search=not-a-worker-identifier`);
+      expect(none.status).toBe(200);
+      expect(none.body).toMatchObject({ data: [], meta: { total: 0 } });
     });
 
     it('shows full detail to authorised admins, including private fields, with 404/400 handling', async () => {

@@ -144,6 +144,7 @@ export interface BookingChange {
 }
 
 export interface BookingFilter {
+  search?: string;
   customerUserId?: string;
   workerId?: string;
   status?: BookingStatusValue;
@@ -536,6 +537,15 @@ export class BookingRepository {
     skip: number,
     take: number,
   ): Promise<{ items: BookingRecord[]; total: number }> {
+    let matchingIds: string[] = [];
+    if (filter.search && /^[0-9a-f-]{4,36}$/i.test(filter.search)) {
+      const matches = await this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT id FROM bookings b
+        WHERE position(lower(${filter.search}) in lower(b.id::text)) > 0
+          OR position(lower(${filter.search}) in lower(b.customer_user_id::text)) > 0
+          OR position(lower(${filter.search}) in lower(b.worker_id::text)) > 0`);
+      matchingIds = matches.map((row) => row.id);
+    }
     const where: Prisma.BookingWhereInput = {
       ...(filter.customerUserId ? { customerUserId: filter.customerUserId } : {}),
       ...(filter.workerId ? { workerId: filter.workerId } : {}),
@@ -546,6 +556,25 @@ export class BookingRepository {
         : {}),
       ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
       ...(filter.areaId ? { areaId: filter.areaId } : {}),
+      ...(filter.search
+        ? {
+            OR: [
+              { id: { in: matchingIds } },
+              {
+                customer: {
+                  is: {
+                    customerProfile: {
+                      is: { name: { contains: filter.search, mode: 'insensitive' } },
+                    },
+                  },
+                },
+              },
+              { worker: { is: { name: { contains: filter.search, mode: 'insensitive' } } } },
+              { area: { is: { name: { contains: filter.search, mode: 'insensitive' } } } },
+              { address: { is: { area: { contains: filter.search, mode: 'insensitive' } } } },
+            ],
+          }
+        : {}),
       ...(filter.engagement ? { engagement: filter.engagement } : {}),
       ...(filter.createdFrom || filter.createdTo
         ? {

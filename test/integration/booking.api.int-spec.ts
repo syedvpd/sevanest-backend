@@ -667,6 +667,48 @@ describe('Booking API (integration)', () => {
       expect((await as(api, admin).get(`${A}?limit=101`)).status).toBe(400);
       expect((await as(api, admin).get(`${A}?status=NOPE`)).status).toBe(400);
     });
+
+    it('searches locality, names and ID fragments without losing admin list filters', async () => {
+      const buyer = await loginWithOtp(api, { appType: 'CUSTOMER' });
+      const locality = await createArea(api, admin, { name: 'HITEC City' });
+      const worker = await onboardWorker(api, { areaIds: [locality.id] });
+      await approveCheck(api, admin, worker, 'IDENTITY');
+      const booking = await create(
+        requirement({ areaId: locality.id, workerId: worker.workerId }),
+        buyer,
+      );
+      expect(booking.status).toBe(201);
+      const id = booking.body.id as string;
+      for (const search of [
+        'hitec',
+        'test customer',
+        'ramesh kumar',
+        id.slice(0, 8),
+        buyer.userId.slice(0, 8),
+        worker.workerId.slice(-8),
+      ]) {
+        const result = await as(api, admin)
+          .get(
+            `${A}?customerUserId=${buyer.userId}&search=${encodeURIComponent(search)}&page=1&limit=1`,
+          )
+          .expect(200);
+        expect(result.body.data.map((row: { id: string }) => row.id)).toContain(id);
+        expect(result.body.meta).toMatchObject({ page: 1, limit: 1, total: 1 });
+      }
+      const stored = await api.prisma.booking.findUniqueOrThrow({
+        where: { id },
+        select: { addressId: true },
+      });
+      await api.prisma.customerAddress.update({
+        where: { id: stored.addressId! },
+        data: { area: 'Old Town' },
+      });
+      const byAddress = await as(api, admin)
+        .get(`${A}?customerUserId=${buyer.userId}&search=old%20town&status=MATCHED`)
+        .expect(200);
+      expect(byAddress.body.data.map((row: { id: string }) => row.id)).toContain(id);
+      expect((await as(api, admin).get(`${A}?search=x`)).status).toBe(400);
+    });
   });
 
   describe('database invariants', () => {
