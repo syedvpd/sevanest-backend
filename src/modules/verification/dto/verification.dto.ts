@@ -44,6 +44,8 @@ export const CHECK_STATUSES = [
 export type StoredCheckStatus = (typeof CHECK_STATUSES)[number];
 /** RECHECK_DUE is derived (an approval whose recheck date has been reached), never stored. */
 export type EffectiveCheckStatus = StoredCheckStatus | 'RECHECK_DUE';
+export const CHECK_APPLICABILITIES = ['REQUIRED', 'OPTIONAL', 'NOT_APPLICABLE'] as const;
+export type CheckApplicability = (typeof CHECK_APPLICABILITIES)[number];
 export type VerificationLevel = 'VERIFIED' | 'IN_PROGRESS' | 'NOT_STARTED';
 
 /**
@@ -106,6 +108,7 @@ export class RejectCheckDto {
   @Transform(trim)
   @IsString()
   @Length(1, 1000)
+  @Matches(/\p{L}/u, { message: 'remarks must include explanatory text, not numbers only' })
   remarks?: string;
 }
 
@@ -128,6 +131,7 @@ export class ReopenCheckDto {
   @Transform(trim)
   @IsString()
   @Length(1, 500)
+  @Matches(/\p{L}/u, { message: 'reason must include explanatory text, not numbers only' })
   reason!: string;
 }
 
@@ -140,6 +144,7 @@ export class WorkerApplicationDecisionDto {
   @Transform(trim)
   @IsString()
   @Length(1, 1000)
+  @Matches(/\p{L}/u, { message: 'reason must include explanatory text, not numbers only' })
   reason!: string;
 }
 
@@ -181,6 +186,7 @@ export class AddNoteDto {
   @Transform(trim)
   @IsString()
   @Length(1, 2000)
+  @Matches(/\p{L}/u, { message: 'body must include explanatory text, not numbers only' })
   body!: string;
 }
 
@@ -210,6 +216,7 @@ export class SignOffDto {
   @Transform(trim)
   @IsString()
   @Length(1, 1000)
+  @Matches(/\p{L}/u, { message: 'remarks must include explanatory text, not numbers only' })
   remarks?: string;
 }
 
@@ -218,6 +225,7 @@ export class RemarksDto {
   @Transform(trim)
   @IsString()
   @Length(1, 1000)
+  @Matches(/\p{L}/u, { message: 'remarks must include explanatory text, not numbers only' })
   remarks!: string;
 }
 
@@ -232,12 +240,12 @@ export class SetRequirementsDto {
 
 export class VerificationQueueQuery extends PageQueryDto {
   @ApiPropertyOptional({
-    enum: CHECK_STATUSES,
+    enum: [...CHECK_STATUSES, 'RECHECK_DUE'],
     description: 'Default: checks waiting for a person (SUBMITTED and IN_REVIEW).',
   })
   @IsOptional()
-  @IsEnum(CHECK_STATUSES)
-  status?: StoredCheckStatus;
+  @IsIn([...CHECK_STATUSES, 'RECHECK_DUE'])
+  status?: EffectiveCheckStatus;
 
   @ApiPropertyOptional({ enum: CHECK_TYPES })
   @IsOptional()
@@ -263,7 +271,9 @@ export class VerificationQueueQuery extends PageQueryDto {
   @IsUUID()
   categoryId?: string;
 
-  @ApiPropertyOptional({ description: 'Part of the worker name (case-insensitive).' })
+  @ApiPropertyOptional({
+    description: 'Part of the worker name, application reference, or worker UUID.',
+  })
   @IsOptional()
   @Transform(trim)
   @IsString()
@@ -316,6 +326,7 @@ export class CheckView {
   })
   status!: EffectiveCheckStatus;
   @ApiProperty() required!: boolean;
+  @ApiProperty({ enum: CHECK_APPLICABILITIES }) applicability!: CheckApplicability;
   @ApiProperty({ nullable: true, type: Date }) submittedAt!: Date | null;
   @ApiProperty({ nullable: true, type: Date }) reviewedAt!: Date | null;
   @ApiProperty({

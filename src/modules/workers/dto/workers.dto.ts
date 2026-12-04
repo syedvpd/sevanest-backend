@@ -22,6 +22,10 @@ import {
 import { PageQueryDto } from '../../../common/pagination/pagination';
 import { IsIndianMobile } from '../../../common/validation/indian-mobile';
 import { LANGUAGE_CODE } from '../../../common/validation/language';
+import {
+  APPLICATION_STATUSES,
+  type ApplicationStatus,
+} from '../../verification/dto/verification.dto';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -422,6 +426,25 @@ export class AdminWorkerListQuery extends PageQueryDto {
   )
   @IsBoolean()
   activated?: boolean;
+
+  @ApiPropertyOptional({
+    enum: APPLICATION_STATUSES,
+    description:
+      'Filter by derived application status (DRAFT, SUBMITTED, UNDER_REVIEW, ACTION_REQUIRED, VERIFIED, ACTIVE, REJECTED).',
+  })
+  @IsOptional()
+  @IsIn(APPLICATION_STATUSES)
+  applicationStatus?: ApplicationStatus;
+
+  @ApiPropertyOptional({
+    description: 'true = workers with at least one approved check whose recheck date is due.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  recheckDue?: boolean;
 
   @ApiPropertyOptional({
     example: '2026-11-01',

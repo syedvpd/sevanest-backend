@@ -647,7 +647,7 @@ export class VerificationService {
     if (query.assignedTo && query.reviewerId) {
       throw this.invalidField('reviewerId', 'Use either assignedTo or reviewerId, not both');
     }
-    const statuses: StoredCheckStatus[] = query.status
+    const statuses: EffectiveCheckStatus[] = query.status
       ? [query.status]
       : ['SUBMITTED', 'IN_REVIEW'];
     const { items, total, uploadedByCheck } = await this.repository.queue(
@@ -1809,6 +1809,11 @@ export class VerificationService {
         recheckRequestedAt: requestedAt,
         status: effectiveStatus(check, today),
         required: required.includes(checkType),
+        applicability: required.includes(checkType)
+          ? 'REQUIRED'
+          : checkType === 'LICENSE'
+            ? 'NOT_APPLICABLE'
+            : 'OPTIONAL',
         submittedAt: check?.submittedAt ?? null,
         reviewedAt: check?.reviewedAt ?? null,
         remarks: check?.remarks ?? null,

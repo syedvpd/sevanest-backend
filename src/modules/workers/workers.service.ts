@@ -633,6 +633,8 @@ export class WorkersService {
         minRating: query.minRating,
         verified: query.verified,
         activated: query.activated,
+        applicationStatus: query.applicationStatus,
+        recheckDue: query.recheckDue,
         ...createdRange(query.createdFrom, query.createdTo),
       },
       skipFor(query),

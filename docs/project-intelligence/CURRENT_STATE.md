@@ -1,5 +1,26 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-04 Verification Executive Bugs (BUG-001..042) Backend Fixes
+
+- Summary: Audited and verified all 42 Verification Executive bug entries (`docs/qa/verification-executive-bugs-001-042-backend-report.md`: 12 `BACKEND_FIXED_AND_VERIFIED`, 16 `ALREADY_IMPLEMENTED_AND_VERIFIED`, 3 `EXPECTED_AUTHORIZATION_BEHAVIOUR`, 3 `FRONTEND_INTEGRATION_REQUIRED`, 7 `FRONTEND_ONLY`, 1 `EXTERNAL_CONFIGURATION_REQUIRED`).
+- Fixes implemented:
+  1. **BUG-032 / BUG-042**: Added `applicability: 'REQUIRED' | 'OPTIONAL' | 'NOT_APPLICABLE'` to `CheckView` / `AdminCheckView` (`verification.dto.ts`, `verification.service.ts`) so non-driver `LICENSE` checks are explicitly `NOT_APPLICABLE`.
+  2. **BUG-011 / BUG-015 / BUG-038**: Enforced `@Matches(/\p{L}/u)` on descriptive verification remarks/reasons/notes (`RemarksDto`, `WorkerApplicationDecisionDto`, `AddNoteDto`, `ReopenCheckDto`, `RejectCheckDto.remarks`), rejecting numeric-only strings while allowing mixed alphanumeric and Unicode Indian-language text.
+  3. **BUG-007 / BUG-014 / BUG-018 / BUG-020 / BUG-026 / BUG-029 / BUG-034**: Added `status=RECHECK_DUE` and worker UUID `search` to `GET /api/v1/admin/verification/queue`, and added `applicationStatus` and `recheckDue` filters to `GET /api/v1/admin/workers`.
+- Evidence (2026-12-04 local):
+  - `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run prisma:validate`, `npm run check:migrations` (`0 new migration(s) after origin/main`) — all exit 0.
+  - `npm test -- --maxWorkers=2` — 83/83 suites passed, 772 passed, 8 skipped (env-gated Redis), 780 total.
+  - `npm run test:e2e -- --runInBand` — 2/2 suites passed, 29/29 tests passed.
+  - `EMBEDDED_WORKERS=false npm run test:integration -- test/integration/verification.executive-bugs.int-spec.ts test/integration/contract.openapi.int-spec.ts --testTimeout=60000` — 2/2 suites passed, 9/9 tests passed.
+  - `EMBEDDED_WORKERS=false npm run test:integration -- test/integration/verification.decisions.int-spec.ts test/integration/verification.history.int-spec.ts test/integration/verification.notifications.int-spec.ts test/integration/verification.application-decision.int-spec.ts test/integration/admin.profile.int-spec.ts test/integration/workers.api.int-spec.ts --testTimeout=60000` — 5/6 suites passed, 117/118 tests passed (`verification.decisions.int-spec.ts:469` failed on non-fresh `sevanest_test` with >100 open queue rows).
+- NOT verified: Clean-DB full 83-suite `test:integration`, live Render/Cloudflare gateway (`BUG-037`), or commit/push (not performed).
+
+## 2026-12-04 Super Admin Bugs (BUG-001..058) Partial Backend Execution
+
+- Scope/evidence: `docs/qa/super-admin-bugs-001-058-backend-report.md` inventories all 58 pasted rows (two BUG-27 entries, no BUG-28). Five backend fixes have targeted HTTP integration evidence: BUG-015 active worker count per service area, BUG-020 INFO dashboard alert count, BUG-025 worker UUID fragment search, BUG-027B booking locality/name/ID search, and BUG-029 positive minimum-experience validation. No schema migration was added. Q-146 and Q-147 record unresolved category and area semantics in `OPEN_QUESTIONS.md`.
+- Checks run on current shared tree: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build`, `npm run prisma:validate` with DATABASE_URL explicitly set to localhost `_test`, `npm run check:migrations` (`0 new migration(s) after origin/main`), and `git -c core.whitespace=cr-at-eol diff --check` exited 0. `npm test -- --runInBand`: 83/83 suites passed, 772 passed, 8 skipped (780 total). `npm run test:e2e -- --runInBand`: 2/2 suites, 29/29 passed. Targeted BUG-020/025 integration: 2/2 suites, 82/82 tests. Targeted BUG-015/027B integration: 2/2 selected tests passed (77 skipped by name filter); first attempt failed because a required verification-check fixture was missing, then the fixture was corrected. Matching integration after BUG-029: 1/1 suite, 11/11 passed. Local Swagger generation updated `docs/openapi.json` with 277 paths.
+- NOT verified: Clean full integration suite. A run on local `sevanest_superadmin_final_ci` failed `gap.closing.int-spec.ts` because inherited `ALLOW_TEST_OTP=true` made the readiness check false; the run was stopped before a full count. No deployed Admin Portal, external provider, or hosted database behavior was verified. This agent made no commit, push, or deployment; HEAD changed concurrently during the session.
+
 ## 2026-12-04 Operations Admin Bugs (BUG-001..037) Backend Fixes
 
 - Summary: Audited and verified all 37 Operations Admin Portal bug entries (`docs/qa/operations-admin-bugs-001-037-backend-report.md`: 3 `BACKEND_FIXED_AND_VERIFIED`, 14 `ALREADY_IMPLEMENTED_AND_VERIFIED`, 20 `FRONTEND_ONLY`).

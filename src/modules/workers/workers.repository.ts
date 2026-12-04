@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { indiaToday } from '../../common/time/india';
 import { Prisma, type WorkerOnboardingStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import type { ApplicationStatus } from '../verification/dto/verification.dto';
+import { deriveApplicationStatus } from '../verification/verification-policy';
 import {
   verificationFactColumns,
   verifiedWorkerCondition,
@@ -146,6 +149,8 @@ function toRecord(row: ProfileRow): WorkerRecord {
 }
 
 export interface WorkerListFilter {
+  search?: string;
+  searchMobile?: string;
   onboardingStatus?: WorkerOnboardingStatus;
   categoryId?: string;
   userId?: string;
@@ -158,6 +163,8 @@ export interface WorkerListFilter {
   verified?: boolean;
   /** true = activated by operations (live), false = not yet. */
   activated?: boolean;
+  applicationStatus?: ApplicationStatus;
+  recheckDue?: boolean;
 }
 
 export type ProfileScalarUpdate = Partial<
@@ -488,19 +495,89 @@ export class WorkersRepository {
         SELECT wp.id FROM worker_profiles wp WHERE ${verifiedWorkerCondition('wp.id')}`);
       verifiedIds = rows.map((r) => r.id);
     }
+    let applicationStatusIds: string[] | undefined;
+    if (filter.applicationStatus !== undefined) {
+      const rows = await this.prisma.$queryRaw<
+        Array<{
+          id: string;
+          onboardingStatus: string;
+          applicationRejectedAt: Date | null;
+          signedOffAt: Date | null;
+          activatedAt: Date | null;
+          verified: boolean;
+          started: boolean;
+          rejected: boolean;
+          disqualified: boolean;
+        }>
+      >(Prisma.sql`
+        SELECT wp.id,
+               wp.onboarding_status AS "onboardingStatus",
+               wp.application_rejected_at AS "applicationRejectedAt",
+               wp.verification_signed_off_at AS "signedOffAt",
+               wp.activated_at AS "activatedAt",
+               ${verificationFactColumns('wp.id')}
+        FROM worker_profiles wp`);
+      applicationStatusIds = rows
+        .filter(
+          (r) =>
+            deriveApplicationStatus({
+              applicationRejected: r.applicationRejectedAt !== null,
+              submitted: r.onboardingStatus === 'SUBMITTED',
+              disqualified: r.disqualified,
+              anyRejected: r.rejected,
+              anyStarted: r.started,
+              fullyVerified: r.verified,
+              signedOffAt: r.signedOffAt,
+              activatedAt: r.activatedAt,
+            }) === filter.applicationStatus,
+        )
+        .map((r) => r.id);
+    }
+    let searchIds: string[] | undefined;
+    if (filter.search) {
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT id FROM worker_profiles
+        WHERE position(lower(${filter.search}) in lower(id::text)) > 0`);
+      searchIds = rows.map((r) => r.id);
+    }
+    const todayDate = new Date(`${indiaToday()}T00:00:00.000Z`);
+    const andClauses: Prisma.WorkerProfileWhereInput[] = [];
+    if (ratedIds) andClauses.push({ id: { in: ratedIds } });
+    if (verifiedIds) {
+      andClauses.push({ id: filter.verified ? { in: verifiedIds } : { notIn: verifiedIds } });
+    }
+    if (applicationStatusIds) andClauses.push({ id: { in: applicationStatusIds } });
+    if (filter.recheckDue !== undefined) {
+      const dueCondition: Prisma.WorkerVerificationCheckWhereInput = {
+        status: 'APPROVED',
+        recheckAt: { not: null, lte: todayDate },
+      };
+      andClauses.push(
+        filter.recheckDue
+          ? { verificationChecks: { some: dueCondition } }
+          : { verificationChecks: { none: dueCondition } },
+      );
+    }
     const where: Prisma.WorkerProfileWhereInput = {
-      ...(ratedIds ? { id: { in: ratedIds } } : {}),
+      ...(andClauses.length > 0 ? { AND: andClauses } : {}),
       ...(filter.activated === undefined
         ? {}
         : { activatedAt: filter.activated ? { not: null } : null }),
-      ...(verifiedIds
-        ? { AND: [{ id: filter.verified ? { in: verifiedIds } : { notIn: verifiedIds } }] }
-        : {}),
       ...(filter.areaId ? { preferredAreas: { some: { areaId: filter.areaId } } } : {}),
       ...(filter.onboardingStatus ? { onboardingStatus: filter.onboardingStatus } : {}),
       ...(filter.userId ? { userId: filter.userId } : {}),
       ...(filter.categoryId ? { skills: { some: { categoryId: filter.categoryId } } } : {}),
       ...(filter.name ? { name: { contains: filter.name, mode: 'insensitive' as const } } : {}),
+      ...(filter.search
+        ? {
+            OR: [
+              { id: { in: searchIds ?? [] } },
+              { name: { contains: filter.search, mode: 'insensitive' as const } },
+              { applicationReference: { contains: filter.search, mode: 'insensitive' as const } },
+              ...(filter.searchMobile ? [{ user: { is: { mobile: filter.searchMobile } } }] : []),
+            ],
+          }
+        : {}),
       ...(filter.accountStatus ? { user: { is: { status: filter.accountStatus } } } : {}),
       ...(filter.createdFrom || filter.createdTo
         ? {

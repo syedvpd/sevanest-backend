@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
+import { indiaToday } from '../../common/time/india';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import type { CheckType, StoredCheckStatus } from './dto/verification.dto';
+import type { CheckType, EffectiveCheckStatus, StoredCheckStatus } from './dto/verification.dto';
 import type { RejectionCode } from './verification-policy';
 import { INDIA_TODAY_SQL, verifiedWorkerCondition } from './verification-eligibility';
 
@@ -276,7 +277,7 @@ export class VerificationRepository {
 
   async queue(
     filter: {
-      statuses: StoredCheckStatus[];
+      statuses: EffectiveCheckStatus[];
       checkType?: CheckType;
       reviewerUserId?: string;
       categoryId?: string;
@@ -300,14 +301,33 @@ export class VerificationRepository {
       ...(filter.search
         ? {
             OR: [
+              ...(UUID_RE.test(filter.search) ? [{ id: filter.search }] : []),
               { name: { contains: filter.search, mode: 'insensitive' as const } },
               { applicationReference: { startsWith: filter.search.toUpperCase() } },
             ],
           }
         : {}),
     };
+    const todayDate = new Date(`${indiaToday()}T00:00:00.000Z`);
+    const statusConditions: Prisma.WorkerVerificationCheckWhereInput[] = [];
+    const stored = filter.statuses.filter(
+      (s): s is StoredCheckStatus => s !== 'RECHECK_DUE' && s !== 'APPROVED',
+    );
+    if (stored.length > 0) statusConditions.push({ status: { in: stored } });
+    if (filter.statuses.includes('APPROVED')) {
+      statusConditions.push({
+        status: 'APPROVED',
+        OR: [{ recheckAt: null }, { recheckAt: { gt: todayDate } }],
+      });
+    }
+    if (filter.statuses.includes('RECHECK_DUE')) {
+      statusConditions.push({
+        status: 'APPROVED',
+        recheckAt: { not: null, lte: todayDate },
+      });
+    }
     const where: Prisma.WorkerVerificationCheckWhereInput = {
-      status: { in: filter.statuses },
+      ...(statusConditions.length === 1 ? statusConditions[0] : { OR: statusConditions }),
       ...(filter.checkType ? { checkType: filter.checkType } : {}),
       ...(filter.reviewerUserId ? { reviewerUserId: filter.reviewerUserId } : {}),
       ...(Object.keys(worker).length > 0 ? { worker: { is: worker } } : {}),
