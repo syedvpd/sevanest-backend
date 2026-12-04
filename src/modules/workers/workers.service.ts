@@ -626,6 +626,8 @@ export class WorkersService {
         categoryId: query.categoryId,
         userId,
         name: query.name,
+        search: query.search,
+        searchMobile: query.search ? (normalizeIndianMobile(query.search) ?? undefined) : undefined,
         accountStatus: query.accountStatus,
         areaId: query.areaId,
         minRating: query.minRating,
@@ -912,6 +914,36 @@ export class WorkersService {
       const current = (await this.repository.findById(workerId, tx))!;
       if (ifMatch !== undefined) {
         assertIfMatch(ifMatch, current.updatedAt);
+      }
+      if (dto.emergencyContact || dto.previousEmployer) {
+        const owner = await this.users.findById(current.userId);
+        if (owner?.mobile) {
+          const contactProblems: Array<{ field: string; messages: string[] }> = [];
+          if (dto.emergencyContact && dto.emergencyContact.mobile === owner.mobile) {
+            contactProblems.push({
+              field: 'emergencyContact.mobile',
+              messages: [
+                'emergency contact mobile must be different from your registered mobile number',
+              ],
+            });
+          }
+          if (dto.previousEmployer && dto.previousEmployer.mobile === owner.mobile) {
+            contactProblems.push({
+              field: 'previousEmployer.mobile',
+              messages: [
+                'previous employer mobile must be different from your registered mobile number',
+              ],
+            });
+          }
+          if (contactProblems.length > 0) {
+            throw new DomainException(
+              ErrorCode.VALIDATION_FAILED,
+              'Request validation failed',
+              HttpStatus.BAD_REQUEST,
+              contactProblems,
+            );
+          }
+        }
       }
       if (dto.skillExperiences) {
         const held = new Set(current.categoryIds);

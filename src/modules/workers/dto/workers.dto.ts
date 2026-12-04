@@ -81,6 +81,7 @@ export class PreviousEmployerDto {
   @Transform(trim)
   @IsString()
   @Length(1, 200)
+  @Matches(NAME, { message: "name may contain letters, spaces and . ' - only" })
   name!: string;
 
   @ApiProperty({ example: '9876543210' })
@@ -93,6 +94,7 @@ export class WorkerReferenceDto {
   @Transform(trim)
   @IsString()
   @Length(1, 200)
+  @Matches(NAME, { message: "name may contain letters, spaces and . ' - only" })
   name!: string;
 
   @ApiProperty({ example: '9876543210' })
@@ -349,6 +351,16 @@ export class SetWorkerCategoriesDto {
 }
 
 export class AdminWorkerListQuery extends PageQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'Case-insensitive name, worker UUID fragment, application reference, or exact mobile.',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(2, 100)
+  search?: string;
+
   @ApiPropertyOptional({ enum: ['DRAFT', 'SUBMITTED'] })
   @IsOptional()
   @IsIn(['DRAFT', 'SUBMITTED'])
