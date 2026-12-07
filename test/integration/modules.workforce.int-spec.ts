@@ -33,9 +33,9 @@ describe('Module boundaries (static)', () => {
       // Address serviceability uses Availability and customer photo DTO/contracts reuse Worker Photo types.
       customers: ['users', 'availability', 'worker-photo'],
       'service-categories': ['users'],
-      // Workers imports only Verification's pure SQL definition of "verified" (verification-eligibility), never its services.
+      // Workers and Availability import only Verification's pure SQL definition of "verified/active" (verification-eligibility), never its services.
       workers: ['users', 'service-categories', 'verification'],
-      availability: ['users', 'workers'],
+      availability: ['users', 'workers', 'verification'],
       verification: ['users', 'workers', 'alerts'],
       search: ['service-categories', 'availability', 'verification', 'worker-photo'],
       'worker-photo': ['workers', 'users'],
