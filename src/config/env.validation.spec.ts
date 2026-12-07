@@ -47,7 +47,7 @@ describe('validateEnvironment', () => {
     expect(env.DATABASE_POOL_MAX).toBe(10);
     expect(env.TRUST_PROXY_HOPS).toBe(0);
     expect(env.ADMIN_AUTH_THROTTLE_TTL_SECONDS).toBe(60);
-    expect(env.ADMIN_AUTH_THROTTLE_LIMIT).toBe(20);
+    expect(env.ADMIN_AUTH_THROTTLE_LIMIT).toBe(100);
   });
 
   it('rejects non-positive ADMIN_AUTH_THROTTLE values', () => {

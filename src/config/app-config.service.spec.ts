@@ -146,8 +146,8 @@ describe('AppConfigService.firebaseProjectId', () => {
 });
 
 describe('AppConfigService.adminAuthThrottle', () => {
-  it('defaults to 20 attempts per 60 seconds and honors overrides', () => {
-    expect(make({}).adminAuthThrottle).toEqual({ ttlMs: 60_000, limit: 20 });
+  it('defaults to 100 attempts per 60 seconds and honors overrides', () => {
+    expect(make({}).adminAuthThrottle).toEqual({ ttlMs: 60_000, limit: 100 });
     expect(
       make({
         ADMIN_AUTH_THROTTLE_TTL_SECONDS: 120,

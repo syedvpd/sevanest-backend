@@ -22,10 +22,10 @@ services:
       - { key: THROTTLE_TTL_SECONDS, value: '60' }
       - { key: THROTTLE_LIMIT, value: '120' }
       - { key: ADMIN_AUTH_THROTTLE_TTL_SECONDS, value: '60' }
-      - { key: ADMIN_AUTH_THROTTLE_LIMIT, value: '20' }
+      - { key: ADMIN_AUTH_THROTTLE_LIMIT, value: '100' }
       - { key: THROTTLE_STORAGE, value: redis }
-      # One proxy hop in front of the API on Render. Change it if you put a CDN (e.g. Cloudflare) in front.
-      - { key: TRUST_PROXY_HOPS, value: '1' }
+      # Two proxy hops in front of the API on Render (Cloudflare -> Render LB -> Express).
+      - { key: TRUST_PROXY_HOPS, value: '2' }
       - { key: SMS_PROVIDER, sync: false }
       - { key: PAYMENT_PROVIDER, sync: false }
       - { key: PUSH_PROVIDER, value: fcm }

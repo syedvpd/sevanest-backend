@@ -123,7 +123,7 @@ export class AppConfigService {
   get adminAuthThrottle(): { ttlMs: number; limit: number } {
     return {
       ttlMs: (this.get('ADMIN_AUTH_THROTTLE_TTL_SECONDS') ?? 60) * 1000,
-      limit: this.get('ADMIN_AUTH_THROTTLE_LIMIT') ?? 20,
+      limit: this.get('ADMIN_AUTH_THROTTLE_LIMIT') ?? 100,
     };
   }
   /** True when rate-limiting and account lockout on auth/login endpoints should be skipped (e.g. in development/testing). */

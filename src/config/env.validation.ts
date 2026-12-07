@@ -219,7 +219,7 @@ export class EnvironmentVariables {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  ADMIN_AUTH_THROTTLE_LIMIT: number = 20;
+  ADMIN_AUTH_THROTTLE_LIMIT: number = 100;
 
   /**
    * Where the global per-IP request counters live. `redis` is shared by all API replicas; `memory` is per process, so the

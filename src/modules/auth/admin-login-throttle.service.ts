@@ -84,7 +84,7 @@ export class AdminLoginThrottle {
   ) {
     this.settings = config.adminLogin;
     this.ipWindowSeconds = (config.adminAuthThrottle?.ttlMs ?? 60_000) / 1000;
-    this.maxRequestsPerIp = config.adminAuthThrottle?.limit ?? 20;
+    this.maxRequestsPerIp = config.adminAuthThrottle?.limit ?? 100;
     this.disabled = config.disableAuthRateLimit ?? false;
   }
 
