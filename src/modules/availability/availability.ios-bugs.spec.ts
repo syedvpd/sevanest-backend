@@ -20,6 +20,10 @@ describe('Availability iOS Bugs — Multi-Arrangements, Arrangement Pay/Schedule
   const emptyRecord: WorkerAvailabilityRecord = {
     engagementPreference: 'FULL_TIME',
     engagementPreferences: ['FULL_TIME', 'HOURLY'],
+    categoryPreferences: [
+      { categoryId: CAT_DRIVER, engagementPreferences: ['HOURLY', 'DAILY'] },
+      { categoryId: CAT_BABYSITTER, engagementPreferences: ['FULL_TIME'] },
+    ],
     arrangements: [
       {
         engagementPreference: 'FULL_TIME',
@@ -71,6 +75,7 @@ describe('Availability iOS Bugs — Multi-Arrangements, Arrangement Pay/Schedule
       upsertArrangement: jest.fn().mockResolvedValue(undefined),
       replaceArrangementWindows: jest.fn().mockResolvedValue(undefined),
       replaceRoleWindows: jest.fn().mockResolvedValue(undefined),
+      replaceCategoryEngagements: jest.fn().mockResolvedValue(undefined),
       replaceWindows: jest.fn().mockResolvedValue(undefined),
       currentWindows: jest.fn().mockResolvedValue([]),
       preferredAreaIds: jest.fn().mockResolvedValue(['area-1']),
@@ -188,6 +193,46 @@ describe('Availability iOS Bugs — Multi-Arrangements, Arrangement Pay/Schedule
         }),
       ).rejects.toThrow(DomainException);
       expect(mockRepo.replaceRoleWindows).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('BUG-46: Category-specific engagement preferences', () => {
+    it('updates one category engagement preferences without overwriting other categories', async () => {
+      const res = await service.updateMine('user-1', {
+        categoryPreferences: [
+          { categoryId: CAT_DRIVER, engagementPreferences: ['HOURLY', 'DAILY'] },
+        ],
+      });
+
+      expect(mockRepo.replaceCategoryEngagements).toHaveBeenCalledTimes(1);
+      expect(mockRepo.replaceCategoryEngagements).toHaveBeenCalledWith(
+        'worker-1',
+        CAT_DRIVER,
+        ['HOURLY', 'DAILY'],
+        expect.anything(),
+      );
+      expect(res.categoryPreferences).toHaveLength(2);
+    });
+
+    it('rejects duplicate categoryId in categoryPreferences', async () => {
+      await expect(
+        service.updateMine('user-1', {
+          categoryPreferences: [
+            { categoryId: CAT_DRIVER, engagementPreferences: ['HOURLY'] },
+            { categoryId: CAT_DRIVER, engagementPreferences: ['DAILY'] },
+          ],
+        }),
+      ).rejects.toThrow(DomainException);
+      expect(mockRepo.replaceCategoryEngagements).not.toHaveBeenCalled();
+    });
+
+    it('rejects categoryPreferences for an unselected working role', async () => {
+      await expect(
+        service.updateMine('user-1', {
+          categoryPreferences: [{ categoryId: CAT_UNSELECTED, engagementPreferences: ['HOURLY'] }],
+        }),
+      ).rejects.toThrow(DomainException);
+      expect(mockRepo.replaceCategoryEngagements).not.toHaveBeenCalled();
     });
   });
 });

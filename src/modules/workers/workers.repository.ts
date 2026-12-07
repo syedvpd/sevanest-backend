@@ -46,6 +46,10 @@ const PROFILE_SELECT = {
   updatedAt: true,
   languages: { select: { languageCode: true }, orderBy: { languageCode: 'asc' } },
   skills: { select: { categoryId: true, experienceMonths: true } },
+  categoryEngagements: {
+    select: { categoryId: true, engagementPreference: true },
+    orderBy: [{ categoryId: 'asc' }, { engagementPreference: 'asc' }],
+  },
 } satisfies Prisma.WorkerProfileSelect;
 
 type ProfileRow = Prisma.WorkerProfileGetPayload<{ select: typeof PROFILE_SELECT }>;
@@ -80,8 +84,25 @@ export interface WorkerRecord {
   languages: string[];
   categoryIds: string[];
   skillExperiences?: Array<{ categoryId: string; experienceMonths: number | null }>;
+  categoryPreferences?: Array<{ categoryId: string; engagementPreferences: string[] }>;
   createdAt: Date;
   updatedAt: Date;
+}
+
+function groupCategoryEngagements(
+  rows: Array<{ categoryId: string; engagementPreference: string }>,
+): Array<{ categoryId: string; engagementPreferences: string[] }> {
+  const byCategory = new Map<string, string[]>();
+  for (const row of rows) {
+    byCategory.set(row.categoryId, [
+      ...(byCategory.get(row.categoryId) ?? []),
+      row.engagementPreference,
+    ]);
+  }
+  return [...byCategory.entries()].map(([categoryId, engagementPreferences]) => ({
+    categoryId,
+    engagementPreferences,
+  }));
 }
 
 function toRecord(row: ProfileRow): WorkerRecord {
@@ -143,6 +164,7 @@ function toRecord(row: ProfileRow): WorkerRecord {
       categoryId: s.categoryId,
       experienceMonths: s.experienceMonths,
     })),
+    categoryPreferences: groupCategoryEngagements(row.categoryEngagements),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

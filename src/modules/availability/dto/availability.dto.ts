@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ENGAGEMENTS } from '../../../common/validation/engagements';
+import { ENGAGEMENTS, type Engagement } from '../../../common/validation/engagements';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -130,6 +130,19 @@ export class UpdateAvailabilityDto {
   @ValidateNested({ each: true })
   @Type(() => RoleAvailabilityDto)
   roleAvailabilities?: RoleAvailabilityDto[];
+
+  @ApiPropertyOptional({
+    type: () => [CategoryPreferenceDto],
+    description:
+      'Category-specific engagement preferences (BUG-46). Updates each named category without overwriting other categories.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => CategoryPreferenceDto)
+  categoryPreferences?: CategoryPreferenceDto[];
 }
 
 export class WorkArrangementDto {
@@ -203,6 +216,23 @@ export class RoleAvailabilityDto {
   @ValidateNested({ each: true })
   @Type(() => TimeWindowDto)
   timeWindows!: TimeWindowDto[];
+}
+
+export class CategoryPreferenceDto {
+  @ApiProperty({ description: 'Selected service category ID (must belong to the worker).' })
+  @IsUUID()
+  categoryId!: string;
+
+  @ApiProperty({
+    enum: ENGAGEMENT,
+    isArray: true,
+    description: 'Engagement preferences offered by the worker for this service category.',
+  })
+  @IsArray()
+  @ArrayMaxSize(ENGAGEMENT.length)
+  @ArrayUnique()
+  @IsIn(ENGAGEMENT, { each: true })
+  engagementPreferences!: Engagement[];
 }
 
 export class CreateServiceAreaDto {
@@ -388,9 +418,15 @@ export class RoleAvailabilityView {
   @ApiProperty({ type: [TimeWindowResponse] }) timeWindows!: TimeWindowResponse[];
 }
 
+export class CategoryPreferenceView {
+  @ApiProperty() categoryId!: string;
+  @ApiProperty({ enum: ENGAGEMENT, isArray: true }) engagementPreferences!: string[];
+}
+
 export class WorkerAvailabilityResponse {
   @ApiProperty({ enum: ENGAGEMENT, nullable: true }) engagementPreference!: string | null;
   @ApiProperty({ enum: ENGAGEMENT, isArray: true }) engagementPreferences!: string[];
+  @ApiProperty({ type: [CategoryPreferenceView] }) categoryPreferences!: CategoryPreferenceView[];
   @ApiProperty({ type: [WorkArrangementView] }) arrangements!: WorkArrangementView[];
   @ApiProperty({ type: [WorkerAreaRef] }) areas!: WorkerAreaRef[];
   @ApiProperty({ type: [TimeWindowResponse], description: 'Sorted by start.' })

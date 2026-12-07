@@ -340,7 +340,26 @@ export class SearchRepository {
     }
     if (c.engagement) {
       conditions.push(
-        Prisma.sql`EXISTS (SELECT 1 FROM worker_work_preferences wwp WHERE wwp.worker_id = wp.id AND wwp.engagement_preference = ${c.engagement}::"EngagementPreference")`,
+        Prisma.sql`(
+          EXISTS (
+            SELECT 1 FROM worker_category_engagements wce
+            WHERE wce.worker_id = wp.id
+              AND wce.category_id = ${c.categoryId}::uuid
+              AND wce.engagement_preference = ${c.engagement}::"EngagementPreference"
+          )
+          OR (
+            NOT EXISTS (
+              SELECT 1 FROM worker_category_engagements wce_any
+              WHERE wce_any.worker_id = wp.id
+                AND wce_any.category_id = ${c.categoryId}::uuid
+            )
+            AND EXISTS (
+              SELECT 1 FROM worker_work_preferences wwp
+              WHERE wwp.worker_id = wp.id
+                AND wwp.engagement_preference = ${c.engagement}::"EngagementPreference"
+            )
+          )
+        )`,
       );
     }
     if (c.window) {

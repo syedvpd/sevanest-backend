@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ServiceCategoriesModule } from '../service-categories/service-categories.module';
 import { UsersModule } from '../users/users.module';
 import { WorkersModule } from '../workers/workers.module';
 import {
@@ -18,7 +19,7 @@ import { ServiceAreasService } from './service-areas.service';
  * submission requirements through WorkerSubmissionRegistry). Future Search/Matching read it through this module.
  */
 @Module({
-  imports: [UsersModule, WorkersModule],
+  imports: [UsersModule, WorkersModule, ServiceCategoriesModule],
   controllers: [
     ServiceAreasController,
     AdminServiceAreasController,

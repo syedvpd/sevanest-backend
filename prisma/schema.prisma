@@ -318,6 +318,8 @@ model ServiceCategory {
 
   engagements CategoryEngagement[]
 
+  workerCategoryEngagements WorkerCategoryEngagement[]
+
   pricingGuidance PricingGuidance[]
 
   @@map("service_categories")
@@ -447,6 +449,7 @@ model WorkerProfile {
   preferredAreas       WorkerPreferredArea[]
   timeWindows          WorkerTimeWindow[]
   workPreferences      WorkerWorkPreference[]
+  categoryEngagements  WorkerCategoryEngagement[]
   verificationChecks   WorkerVerificationCheck[]
   applicationDecisions WorkerApplicationDecision[]
   bookings             Booking[]
@@ -546,6 +549,22 @@ model WorkerWorkPreference {
   @@id([workerId, engagementPreference])
   @@index([workerId])
   @@map("worker_work_preferences")
+}
+
+/// Category-specific engagement preferences (BUG-46): stored independently per service category.
+model WorkerCategoryEngagement {
+  workerId             String               @map("worker_id") @db.Uuid
+  categoryId           String               @map("category_id") @db.Uuid
+  engagementPreference EngagementPreference @map("engagement_preference")
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  worker   WorkerProfile   @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  category ServiceCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([workerId, categoryId, engagementPreference])
+  @@index([workerId])
+  @@index([categoryId, engagementPreference])
+  @@map("worker_category_engagements")
 }
 
 /// Preferred work locations (FR-WP-003). The reverse index serves "workers who work in area X".

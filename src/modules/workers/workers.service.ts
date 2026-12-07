@@ -28,6 +28,7 @@ import {
   SetCriminalDeclarationDto,
   SetWorkerCategoriesDto,
   SetWorkerReferencesDto,
+  UpdateEmergencyContactDto,
   UpdateWorkerProfileDto,
   WorkerCategoryRef,
   WorkerProfileResponse,
@@ -845,6 +846,62 @@ export class WorkersService {
     return this.adminGet(workerId);
   }
 
+  async adminUpdateEmergencyContact(
+    workerId: string,
+    dto: UpdateEmergencyContactDto,
+    actor: Actor & { userId: string },
+    ifMatch?: string,
+  ): Promise<AdminWorkerDetail> {
+    await this.repository.transaction(async (tx) => {
+      if (!(await this.repository.lock(workerId, tx))) {
+        throw this.workerNotFound();
+      }
+      const current = (await this.repository.findById(workerId, tx))!;
+      if (ifMatch !== undefined) {
+        assertIfMatch(ifMatch, current.updatedAt);
+      }
+      const owner = await this.users.findById(current.userId);
+      if (owner?.mobile && dto.mobile === owner.mobile) {
+        throw new DomainException(
+          ErrorCode.VALIDATION_FAILED,
+          'Request validation failed',
+          HttpStatus.BAD_REQUEST,
+          [
+            {
+              field: 'mobile',
+              messages: [
+                'emergency contact mobile must be different from your registered mobile number',
+              ],
+            },
+          ],
+        );
+      }
+      await this.repository.updateScalars(
+        workerId,
+        {
+          emergencyContactName: dto.name,
+          emergencyContactMobile: dto.mobile,
+        },
+        tx,
+      );
+      await this.audit.record(
+        {
+          action: 'worker.emergency_contact_update',
+          entityType: 'worker_profile',
+          entityId: workerId,
+          actorId: actor.userId,
+          actorRole: actor.roles?.join(',') || null,
+          metadata: {
+            hadPreviousContact: current.emergencyContact !== null,
+            supportTicketId: dto.supportTicketId ?? null,
+          },
+        },
+        tx,
+      );
+    });
+    return this.adminGet(workerId);
+  }
+
   async adminSetCategories(
     workerId: string,
     dto: SetWorkerCategoriesDto,
@@ -1147,6 +1204,7 @@ export class WorkersService {
           return ref ? { ...ref, experienceMonths: expByCat.get(id) ?? null } : undefined;
         })
         .filter((c): c is WorkerCategoryRef => c !== undefined),
+      categoryPreferences: worker.categoryPreferences ?? [],
       missingForSubmission: missing,
       createdAt: worker.createdAt,
       updatedAt: worker.updatedAt,

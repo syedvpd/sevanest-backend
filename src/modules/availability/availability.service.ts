@@ -1,9 +1,10 @@
-import { HttpStatus, Injectable, OnModuleInit } from '@nestjs/common';
+import { HttpStatus, Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { DomainException } from '../../common/errors/domain.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { changedFieldNames } from '../../common/validation/fields';
 import type { Actor } from '../users/users.types';
+import { ServiceCategoriesService } from '../service-categories/service-categories.service';
 import { WorkerSubmissionRegistry } from '../workers/worker-submission.registry';
 import { WorkersService } from '../workers/workers.service';
 import { AvailabilityRepository, WorkerAvailabilityRecord } from './availability.repository';
@@ -22,6 +23,10 @@ function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityRespons
   return {
     engagementPreference: record.engagementPreference,
     engagementPreferences: record.engagementPreferences,
+    categoryPreferences: record.categoryPreferences.map((cp) => ({
+      categoryId: cp.categoryId,
+      engagementPreferences: cp.engagementPreferences,
+    })),
     arrangements: record.arrangements.map((a) => ({
       engagementPreference: a.engagementPreference,
       expectedSalary: a.expectedSalary,
@@ -68,6 +73,7 @@ export class AvailabilityService implements OnModuleInit {
     private readonly workers: WorkersService,
     private readonly registry: WorkerSubmissionRegistry,
     private readonly audit: AuditService,
+    @Optional() private readonly categories?: ServiceCategoriesService,
   ) {}
 
   onModuleInit(): void {
@@ -217,6 +223,44 @@ export class AvailabilityService implements OnModuleInit {
       }
     }
 
+    if (dto.categoryPreferences) {
+      const seenCategories = new Set<string>();
+      const heldCategories = new Set(await this.workers.getCategoryIds(workerId));
+      for (const entry of dto.categoryPreferences) {
+        if (seenCategories.has(entry.categoryId)) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [{ field: 'categoryPreferences', messages: ['duplicate categoryId is not allowed'] }],
+          );
+        }
+        seenCategories.add(entry.categoryId);
+        if (!heldCategories.has(entry.categoryId)) {
+          throw new DomainException(
+            ErrorCode.VALIDATION_FAILED,
+            'Request validation failed',
+            HttpStatus.BAD_REQUEST,
+            [
+              {
+                field: 'categoryPreferences',
+                messages: ['engagement preferences can only be set for selected working roles'],
+              },
+            ],
+          );
+        }
+        if (this.categories) {
+          for (const engagement of entry.engagementPreferences) {
+            await this.categories.assertEngagementOffered(
+              entry.categoryId,
+              engagement,
+              'categoryPreferences',
+            );
+          }
+        }
+      }
+    }
+
     return this.repository.transaction(async (tx) => {
       await this.repository.lockWorker(workerId, tx);
 
@@ -283,6 +327,20 @@ export class AvailabilityService implements OnModuleInit {
             tx,
           );
         }
+      }
+      if (dto.categoryPreferences) {
+        for (const entry of dto.categoryPreferences) {
+          await this.repository.replaceCategoryEngagements(
+            workerId,
+            entry.categoryId,
+            entry.engagementPreferences,
+            tx,
+          );
+        }
+        metadata.categoryPreferences = dto.categoryPreferences.map((entry) => ({
+          categoryId: entry.categoryId,
+          engagementPreferences: entry.engagementPreferences,
+        }));
       }
       await this.audit.record(
         {

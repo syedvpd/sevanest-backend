@@ -1,5 +1,19 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-07 Worker App BUG-46 & BUG-64 Backend Implementation (plus BUG-62 & BUG-63 Contract Confirmation)
+
+- Summary:
+  1. **BUG-46 (`categoryPreferences`)**: Added `WorkerCategoryEngagement` (`worker_category_engagements`) via additive migration `20261207120000_category_engagements_and_emergency_permission`. Extended `UpdateAvailabilityDto` (`PATCH /api/v1/workers/me/availability`) and `WorkerAvailabilityResponse` (`GET /api/v1/workers/me/availability`), plus `WorkerProfileResponse` (`GET /api/v1/workers/me`) and `AdminWorkerDetail`, with additive `categoryPreferences: [{ categoryId, engagementPreferences }]`. Updates replace only the named categories without overwriting other categories or legacy `worker_work_preferences`; validated against the worker's selected categories and `ServiceCategoriesService.assertEngagementOffered`. Updated `SearchRepository.where` to match `worker_category_engagements` for the requested category with fallback to `worker_work_preferences` when a category has no per-category rows.
+  2. **BUG-64 (`SUPPORT_EXECUTIVE` emergency contact update)**: Added scoped permission `worker.emergency_contact.update` (`PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE`) to `SUPPORT_EXECUTIVE`, `OPERATIONS_ADMIN`, and `SUPER_ADMIN` (idempotent seed in migration `20261207120000_category_engagements_and_emergency_permission`) and endpoint `PATCH /api/v1/admin/workers/:workerId/emergency-contact` (`@RequireIfMatch()`, `@Permissions(PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE)`). Rejects emergency contact mobile matching the worker's registered mobile, records `AuditLog` (`action: 'worker.emergency_contact_update'`, `actorId`, `actorRole`, `supportTicketId` without phone PII), and returns `AdminWorkerDetail` (preserving DEC-09 redaction with `hasEmergencyContact: true`) while `GET /api/v1/workers/me` returns the updated `emergencyContact`.
+  3. **BUG-63 & BUG-62**: Confirmed `InterviewService.schedule` (`409 INTERVIEW_CONFLICT` with `lockWorkerInterviews` + `hasConfirmedOverlap`, `INTERVIEW_SLOT_MINUTES = 60`) and `GET /api/v1/app-config` `support.phone` (`SUPPORT_CONTACT_PHONE`) require no code changes.
+  4. Recorded `D-114` and `D-115` in `docs/project-intelligence/DECISION_INDEX.md`.
+- Evidence (2026-12-07 local):
+  - `npm run prisma:validate`, `npx prisma generate`, `npm run check:migrations` (`ok (1 new migration(s) after origin/main)`) — exit 0.
+  - `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` — all exit 0.
+  - `npm test -- --maxWorkers=2` — 84/84 suites passed, 779 passed, 8 skipped (env-gated Redis), 787 total (exit 0).
+  - `npm run test:e2e -- --runInBand` — 2/2 suites passed, 29/29 tests passed (exit 0).
+- NOT verified: `npm run test:integration` against PostgreSQL + Redis (local Docker unavailable in sandbox), live Render/Supabase deployment, or commit/push (not performed).
+
 ## 2026-12-04 Verification Executive Bugs (BUG-001..042) Backend Fixes
 
 - Summary: Audited and verified all 42 Verification Executive bug entries (`docs/qa/verification-executive-bugs-001-042-backend-report.md`: 12 `BACKEND_FIXED_AND_VERIFIED`, 16 `ALREADY_IMPLEMENTED_AND_VERIFIED`, 3 `EXPECTED_AUTHORIZATION_BEHAVIOUR`, 3 `FRONTEND_INTEGRATION_REQUIRED`, 7 `FRONTEND_ONLY`, 1 `EXTERNAL_CONFIGURATION_REQUIRED`).

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
+import { ENGAGEMENTS } from '../../../common/validation/engagements';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -78,6 +79,18 @@ export class EmergencyContactDto {
   @ApiProperty({ example: '9876543210' })
   @IsIndianMobile()
   mobile!: string;
+}
+
+export class UpdateEmergencyContactDto extends EmergencyContactDto {
+  @ApiPropertyOptional({
+    description: 'Optional support ticket ID or reference associated with this verified update.',
+    example: '913b5c1f-2f73-4c28-92d6-6d719f23d1ab',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 64)
+  supportTicketId?: string;
 }
 
 export class PreviousEmployerDto {
@@ -491,6 +504,11 @@ export class WorkerAddressResponse extends WorkerAddressDto {}
 export class EmergencyContactResponse extends EmergencyContactDto {}
 export class PreviousEmployerResponse extends PreviousEmployerDto {}
 
+export class WorkerCategoryPreferenceView {
+  @ApiProperty() categoryId!: string;
+  @ApiProperty({ enum: ENGAGEMENTS, isArray: true }) engagementPreferences!: string[];
+}
+
 /**
  * The worker's own profile. Private data (address, emergency contact, previous employer) is returned to the owner and to
  * admins with worker.view only. The storage reference of the photo and any KYC data are never returned.
@@ -537,6 +555,8 @@ export class WorkerProfileResponse {
   })
   criminalDeclaration!: CriminalDeclarationView | null;
   @ApiProperty({ type: [WorkerCategoryRef] }) categories!: WorkerCategoryRef[];
+  @ApiProperty({ type: [WorkerCategoryPreferenceView] })
+  categoryPreferences!: WorkerCategoryPreferenceView[];
   @ApiProperty({
     type: [String],
     description:

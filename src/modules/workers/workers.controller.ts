@@ -28,6 +28,7 @@ import {
   AdminWorkerDetail,
   AdminWorkerListQuery,
   AdminWorkerSummary,
+  UpdateEmergencyContactDto,
   BlacklistWorkerDto,
   CreateWorkerProfileDto,
   RevealedEmergencyContact,
@@ -217,6 +218,30 @@ export class AdminWorkersController {
   ): Promise<AdminWorkerDetail> {
     const access = await this.users.getAccess(admin.userId);
     return this.workers.adminUpdate(
+      workerId,
+      dto,
+      { userId: admin.userId, roles: access.roles },
+      ifMatch,
+    );
+  }
+
+  @Patch(':workerId/emergency-contact')
+  @RequireIfMatch()
+  @ApiModelResponse(AdminWorkerDetail)
+  @Permissions(PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE)
+  @ApiOperation({
+    summary: "Update a worker's emergency contact after support verification",
+    description:
+      'Scoped endpoint for Support Executive / Operations Admin / Super Admin. Requires If-Match and records an audited update without exposing the phone number in audit metadata.',
+  })
+  async updateEmergencyContact(
+    @Param('workerId', ParseUUIDPipe) workerId: string,
+    @Body() dto: UpdateEmergencyContactDto,
+    @CurrentUser() admin: AuthenticatedUser,
+    @Headers('if-match') ifMatch: string | undefined,
+  ): Promise<AdminWorkerDetail> {
+    const access = await this.users.getAccess(admin.userId);
+    return this.workers.adminUpdateEmergencyContact(
       workerId,
       dto,
       { userId: admin.userId, roles: access.roles },

@@ -45,9 +45,15 @@ export interface RoleAvailabilityRecord {
   windows: TimeWindowMinutes[];
 }
 
+export interface CategoryPreferenceRecord {
+  categoryId: string;
+  engagementPreferences: EngagementPreference[];
+}
+
 export interface WorkerAvailabilityRecord {
   engagementPreference: EngagementPreference | null;
   engagementPreferences: EngagementPreference[];
+  categoryPreferences: CategoryPreferenceRecord[];
   arrangements: WorkArrangementRecord[];
   areas: AreaRecord[];
   windows: TimeWindowMinutes[];
@@ -200,7 +206,7 @@ export class AvailabilityRepository {
   }
 
   async get(workerId: string, db: Db = this.prisma): Promise<WorkerAvailabilityRecord> {
-    const [preferences, areaRows, windowRows] = await Promise.all([
+    const [preferences, categoryEngagementRows, areaRows, windowRows] = await Promise.all([
       db.workerWorkPreference.findMany({
         where: { workerId },
         select: {
@@ -211,6 +217,11 @@ export class AvailabilityRepository {
           shiftPreference: true,
         },
         orderBy: { updatedAt: 'asc' },
+      }),
+      db.workerCategoryEngagement.findMany({
+        where: { workerId },
+        select: { categoryId: true, engagementPreference: true },
+        orderBy: [{ categoryId: 'asc' }, { engagementPreference: 'asc' }],
       }),
       db.workerPreferredArea.findMany({
         where: { workerId },
@@ -247,10 +258,24 @@ export class AvailabilityRepository {
       }
     }
 
+    const byCategoryPreference = new Map<string, EngagementPreference[]>();
+    for (const row of categoryEngagementRows) {
+      byCategoryPreference.set(row.categoryId, [
+        ...(byCategoryPreference.get(row.categoryId) ?? []),
+        row.engagementPreference,
+      ]);
+    }
+
     const engagementPreferences = preferences.map((p) => p.engagementPreference);
     return {
       engagementPreference: engagementPreferences[0] ?? null,
       engagementPreferences,
+      categoryPreferences: [...byCategoryPreference.entries()].map(
+        ([categoryId, categoryEngagements]) => ({
+          categoryId,
+          engagementPreferences: categoryEngagements,
+        }),
+      ),
       arrangements: preferences.map((p) => ({
         engagementPreference: p.engagementPreference,
         expectedSalary: p.expectedSalary === null ? null : Number(p.expectedSalary),
@@ -275,16 +300,24 @@ export class AvailabilityRepository {
     areaCount: number;
     windowCount: number;
   }> {
-    const [preferences, areaCount, windowCount] = await Promise.all([
+    const [preferences, categoryEngagements, areaCount, windowCount] = await Promise.all([
       this.prisma.workerWorkPreference.findMany({
         where: { workerId },
         select: { engagementPreference: true },
         orderBy: { updatedAt: 'asc' },
       }),
+      this.prisma.workerCategoryEngagement.findMany({
+        where: { workerId },
+        select: { engagementPreference: true },
+        orderBy: { engagementPreference: 'asc' },
+      }),
       this.prisma.workerPreferredArea.count({ where: { workerId } }),
       this.prisma.workerTimeWindow.count({ where: { workerId } }),
     ]);
-    const engagementPreferences = preferences.map((p) => p.engagementPreference);
+    const engagementPreferences =
+      preferences.length > 0
+        ? preferences.map((p) => p.engagementPreference)
+        : [...new Set(categoryEngagements.map((c) => c.engagementPreference))];
     return {
       engagementPreference: engagementPreferences[0] ?? null,
       engagementPreferences,
@@ -473,6 +506,27 @@ export class AvailabilityRepository {
           startMinute: w.startMinute,
           endMinute: w.endMinute,
         })),
+      });
+    }
+  }
+
+  async replaceCategoryEngagements(
+    workerId: string,
+    categoryId: string,
+    engagementPreferences: EngagementPreference[],
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.workerCategoryEngagement.deleteMany({
+      where: { workerId, categoryId },
+    });
+    if (engagementPreferences.length > 0) {
+      await tx.workerCategoryEngagement.createMany({
+        data: engagementPreferences.map((engagementPreference) => ({
+          workerId,
+          categoryId,
+          engagementPreference,
+        })),
+        skipDuplicates: true,
       });
     }
   }

@@ -41,6 +41,8 @@ export const PermissionCode = {
   WORKER_BLACKLIST_LIFT: 'worker.blacklist.lift',
   /** DEC-09: read a worker's emergency contact with a stated reason (audited). */
   WORKER_REVEAL_EMERGENCY_CONTACT: 'worker.reveal_emergency_contact',
+  /** BUG-64: update a worker's emergency contact after support verification (audited). */
+  WORKER_EMERGENCY_CONTACT_UPDATE: 'worker.emergency_contact.update',
   CATEGORY_MANAGE: 'category.manage',
   AREA_MANAGE: 'area.manage',
   VERIFICATION_REVIEW: 'verification.review',
@@ -123,6 +125,10 @@ export const PERMISSION_CATALOG: ReadonlyArray<{
   {
     code: PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT,
     description: 'Reveal a worker emergency contact with a stated reason (every reveal is audited)',
+  },
+  {
+    code: PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE,
+    description: 'Update a worker emergency contact after support verification (audited)',
   },
   {
     code: PermissionCode.VERIFICATION_SIGNOFF,
@@ -255,6 +261,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<string, readonly string[]
     PermissionCode.WORKER_MANAGE,
     PermissionCode.WORKER_BLACKLIST,
     PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT,
+    PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE,
     PermissionCode.VERIFICATION_SIGNOFF,
     PermissionCode.VERIFICATION_REASSIGN,
     PermissionCode.WORKER_ACTIVATE,
@@ -296,6 +303,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<string, readonly string[]
     PermissionCode.WORKER_VIEW,
     PermissionCode.SUPPORT_VIEW,
     PermissionCode.SUPPORT_MANAGE,
+    PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE,
     PermissionCode.RATING_VIEW,
   ],
 };
