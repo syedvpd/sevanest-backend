@@ -282,6 +282,7 @@ describe('Availability API (integration)', () => {
       expect((await as(withProfile).get(url)).body).toEqual({
         engagementPreference: null,
         engagementPreferences: [],
+        categoryPreferences: [],
         arrangements: [],
         areas: [],
         timeWindows: [],

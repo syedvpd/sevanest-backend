@@ -115,6 +115,7 @@ describe('Workers API (integration)', () => {
           'address',
           'applicationReference',
           'categories',
+          'categoryPreferences',
           'createdAt',
           'criminalDeclaration',
           'dateOfBirth',

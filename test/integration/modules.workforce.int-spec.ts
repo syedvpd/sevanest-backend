@@ -35,7 +35,7 @@ describe('Module boundaries (static)', () => {
       'service-categories': ['users'],
       // Workers and Availability import only Verification's pure SQL definition of "verified/active" (verification-eligibility), never its services.
       workers: ['users', 'service-categories', 'verification'],
-      availability: ['users', 'workers', 'verification'],
+      availability: ['users', 'workers', 'service-categories', 'verification'],
       verification: ['users', 'workers', 'alerts'],
       search: ['service-categories', 'availability', 'verification', 'worker-photo'],
       'worker-photo': ['workers', 'users'],
@@ -527,6 +527,7 @@ describe('Workforce journey and contract (integration)', () => {
       expect(props('UpdateAvailabilityDto')).toEqual([
         'areaIds',
         'arrangements',
+        'categoryPreferences',
         'engagementPreference',
         'engagementPreferences',
         'roleAvailabilities',
