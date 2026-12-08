@@ -66,7 +66,7 @@ describe('Worker emergency contact reveal role authorization (integration)', () 
   });
 
   it('allows SUPER_ADMIN and VERIFICATION_EXECUTIVE, denies OPERATIONS_ADMIN and SUPPORT_EXECUTIVE, rejects unauthenticated, and audits reveals', async () => {
-    const worker = await onboardWorker(api, { submit: true });
+    const worker = await onboardWorker(api, { submit: false });
     const reason = 'Verifying emergency contact in worker dossier';
 
     const unauthRes = await reveal(null, worker.workerId, reason);
