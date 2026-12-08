@@ -97,7 +97,7 @@ describe('Worker emergency contact reveal role authorization (integration)', () 
 
     const missingWorkerRes = await reveal(verificationExec, randomUUID(), reason);
     expect(missingWorkerRes.status).toBe(404);
-    expect(missingWorkerRes.body.code).toBe('WORKER_PROFILE_NOT_FOUND');
+    expect(missingWorkerRes.body.code).toBe('WORKER_NOT_FOUND');
 
     const bare = await onboardWorker(api, { submit: false });
     await api.prisma.workerProfile.update({
