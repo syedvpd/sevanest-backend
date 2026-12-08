@@ -1,5 +1,16 @@
 # CURRENT_STATE (keep compact; history lives in git/ADRs)
 
+## 2026-12-08 Verification Executive `worker.reveal_emergency_contact` RBAC Fix
+
+- Summary:
+  - Granted `PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT` (`worker.reveal_emergency_contact`) to `VERIFICATION_EXECUTIVE` and revoked it from `OPERATIONS_ADMIN` in `src/modules/users/rbac.constants.ts` and additive migration `prisma/migrations/20261208090000_verification_exec_reveal_emergency_contact/migration.sql`. `SUPER_ADMIN` retains access and `SUPPORT_EXECUTIVE` remains denied (`403`).
+  - Preserved `POST /api/v1/admin/workers/:workerId/emergency-contact/reveal` (`{ reason }` min 5 chars, `{ name, mobile }` response; no `relationship` or `alternateMobile` fabricated as neither column exists in `worker_profiles`), and updated OpenAPI descriptions on `WorkersController.revealEmergencyContact` and `RevealedEmergencyContact`.
+  - Added unit tests in `src/modules/workers/workers.emergency-contact.spec.ts` and integration tests in `test/integration/worker.reveal-emergency-contact.int-spec.ts`.
+  - Recorded `D-116` in `docs/project-intelligence/DECISION_INDEX.md`.
+- Evidence (2026-12-08 local):
+  - `npm run format`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run check:migrations` (`ok (1 new migration(s) after origin/main)`) — all exit 0.
+  - `npm test -- src/modules/workers/workers.emergency-contact.spec.ts` — 1/1 suite passed, 7/7 tests passed.
+
 ## 2026-12-07 Worker App BUG-46 & BUG-64 Backend Implementation (plus BUG-62 & BUG-63 Contract Confirmation)
 
 - Summary:

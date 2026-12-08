@@ -326,7 +326,7 @@ export class AdminWorkersController {
   @ApiOperation({
     summary: "Reveal a worker's emergency contact (reason required; every reveal is audited)",
     description:
-      'The general staff profile never contains the emergency contact. 422 without a reason; 404 EMERGENCY_CONTACT_NOT_FOUND when none is on file.',
+      'Requires permission `worker.reveal_emergency_contact` (authorized roles: Super Admin, Verification Executive; Operations Admin and Support Executive receive 403). Returns 401 when unauthenticated, 403 when lacking permission, 422 REASON_REQUIRED without a reason (min 5 characters), and 404 EMERGENCY_CONTACT_NOT_FOUND when none is on file. The general staff profile never contains the emergency contact.',
   })
   async revealEmergencyContact(
     @Param('workerId', ParseUUIDPipe) workerId: string,

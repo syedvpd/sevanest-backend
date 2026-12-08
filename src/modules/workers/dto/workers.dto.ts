@@ -669,6 +669,11 @@ export class RevealEmergencyContactDto {
 }
 
 export class RevealedEmergencyContact {
-  @ApiProperty() name!: string;
-  @ApiProperty() mobile!: string;
+  @ApiProperty({ example: 'Lakshmi Devi', description: 'Submitted emergency contact name.' })
+  name!: string;
+  @ApiProperty({
+    example: '+919876543210',
+    description: 'Submitted emergency contact mobile number.',
+  })
+  mobile!: string;
 }

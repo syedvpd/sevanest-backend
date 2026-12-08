@@ -162,4 +162,63 @@ describe('BUG-64 — Support Executive emergency contact update workflow', () =>
     expect((caught as DomainException).code).toBe(STALE_VERSION);
     expect(repository.updateScalars).not.toHaveBeenCalled();
   });
+
+  describe('Verification Executive emergency contact reveal RBAC & service', () => {
+    it('grants worker.reveal_emergency_contact to SUPER_ADMIN and VERIFICATION_EXECUTIVE, and denies OPERATIONS_ADMIN and SUPPORT_EXECUTIVE', () => {
+      expect(SUPER_ADMIN_PERMISSION_CODES).toContain(
+        PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT,
+      );
+      expect(DEFAULT_ROLE_PERMISSIONS[AdminRoleCode.VERIFICATION_EXECUTIVE]).toContain(
+        PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT,
+      );
+      expect(DEFAULT_ROLE_PERMISSIONS[AdminRoleCode.OPERATIONS_ADMIN]).not.toContain(
+        PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT,
+      );
+      expect(DEFAULT_ROLE_PERMISSIONS[AdminRoleCode.SUPPORT_EXECUTIVE]).not.toContain(
+        PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT,
+      );
+    });
+
+    it('reveals emergency contact and records audit log with reason without exposing contact PII in audit metadata', async () => {
+      const { service, audit } = makeService({
+        existingEmergencyContact: { name: 'Lakshmi Devi', mobile: '+919876543210' },
+      });
+
+      const revealed = await service.revealEmergencyContact(
+        'worker-1',
+        'Verifying submitted emergency contact for KYC dossier',
+        { userId: 'verifier-1', roles: ['VERIFICATION_EXECUTIVE'] },
+      );
+
+      expect(revealed).toEqual({ name: 'Lakshmi Devi', mobile: '+919876543210' });
+      expect(audit.record).toHaveBeenCalledWith({
+        action: 'worker.emergency_contact_reveal',
+        entityType: 'worker_profile',
+        entityId: 'worker-1',
+        actorId: 'verifier-1',
+        actorRole: 'VERIFICATION_EXECUTIVE',
+        metadata: { reason: 'Verifying submitted emergency contact for KYC dossier' },
+      });
+    });
+
+    it('rejects reveal when emergency contact is missing or reason is too short', async () => {
+      const { service, audit } = makeService({ existingEmergencyContact: null });
+
+      await expect(
+        service.revealEmergencyContact('worker-1', 'abc', {
+          userId: 'verifier-1',
+          roles: ['VERIFICATION_EXECUTIVE'],
+        }),
+      ).rejects.toThrow(DomainException);
+
+      await expect(
+        service.revealEmergencyContact('worker-1', 'Valid verification reason', {
+          userId: 'verifier-1',
+          roles: ['VERIFICATION_EXECUTIVE'],
+        }),
+      ).rejects.toThrow(DomainException);
+
+      expect(audit.record).not.toHaveBeenCalled();
+    });
+  });
 });

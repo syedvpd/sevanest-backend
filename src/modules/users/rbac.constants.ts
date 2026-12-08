@@ -260,7 +260,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<string, readonly string[]
     PermissionCode.WORKER_VIEW,
     PermissionCode.WORKER_MANAGE,
     PermissionCode.WORKER_BLACKLIST,
-    PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT,
     PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE,
     PermissionCode.VERIFICATION_SIGNOFF,
     PermissionCode.VERIFICATION_REASSIGN,
@@ -284,6 +283,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<string, readonly string[]
   ],
   [AdminRoleCode.VERIFICATION_EXECUTIVE]: [
     PermissionCode.WORKER_VIEW,
+    PermissionCode.WORKER_REVEAL_EMERGENCY_CONTACT,
     PermissionCode.VERIFICATION_REVIEW,
     PermissionCode.VERIFICATION_DOCUMENT_VIEW,
     PermissionCode.VERIFICATION_DECIDE,
