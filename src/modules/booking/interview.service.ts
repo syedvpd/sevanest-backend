@@ -34,6 +34,7 @@ export const InterviewErrorCode = {
   INTERVIEW_NOT_FOUND: 'INTERVIEW_NOT_FOUND',
   INTERVIEW_ALREADY_OPEN: 'INTERVIEW_ALREADY_OPEN',
   INVALID_INTERVIEW_STATE: 'INVALID_INTERVIEW_STATE',
+  SLOT_TAKEN: 'SLOT_TAKEN',
 } as const;
 
 type Tx = Prisma.TransactionClient;
@@ -310,6 +311,7 @@ export class InterviewService {
           HttpStatus.CONFLICT,
         );
       }
+      await this.assertSlotAvailable(booking.workerId, preferredAt, tx);
       const created = await this.repo.create(
         {
           bookingId: booking.id,
@@ -481,6 +483,9 @@ export class InterviewService {
     return this.session(interviewId, actor, ['CUSTOMER', 'ADMIN'], async (booking, s, tx) => {
       this.requireStatus(s, ['REQUESTED', 'CONFIRMED', 'RESCHEDULE_PROPOSED']);
       if (s.status === 'REQUESTED' && s.preferredAt.getTime() === preferredAt.getTime()) return s;
+      if (booking.workerId) {
+        await this.assertSlotAvailable(booking.workerId, preferredAt, tx, s.id);
+      }
       const updated = await this.repo.update(
         s.id,
         {
@@ -802,6 +807,31 @@ export class InterviewService {
       `A booking that is ${booking.status}${booking.workerId ? '' : ' without a worker'} cannot ${what}`,
       HttpStatus.CONFLICT,
     );
+  }
+
+  private async assertSlotAvailable(
+    workerId: string,
+    preferredAt: Date,
+    tx: Tx,
+    excludeInterviewId?: string,
+  ): Promise<void> {
+    if (
+      typeof this.repo.hasConfirmedSlotConflict === 'function' &&
+      (await this.repo.hasConfirmedSlotConflict(
+        workerId,
+        preferredAt,
+        INTERVIEW_SLOT_MINUTES,
+        excludeInterviewId,
+        tx,
+      ))
+    ) {
+      throw new DomainException(
+        InterviewErrorCode.SLOT_TAKEN,
+        'This interview slot is no longer available',
+        HttpStatus.CONFLICT,
+        [{ field: 'preferredAt', messages: ['this interview slot is already taken'] }],
+      );
+    }
   }
 
   private future(value: string, field: string): Date {

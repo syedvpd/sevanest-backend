@@ -80,7 +80,7 @@ export class CustomerInterviewsController {
   @ApiModelResponse(InterviewView, { status: 201 })
   @ApiOperation({
     summary: 'Request an interview or trial with the matched worker at a preferred time',
-    description: `Only for a booking with a matched worker that is MATCHED or has a finished interview/trial (a further round). ${FLOW}`,
+    description: `Only for a booking with a matched worker that is MATCHED or has a finished interview/trial (a further round). Returns 409 SLOT_TAKEN if the worker already has a confirmed interview overlapping that slot. ${FLOW}`,
   })
   request(
     @Body() dto: RequestInterviewDto,

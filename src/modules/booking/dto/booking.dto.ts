@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -110,6 +111,14 @@ export class CreateBookingDto {
   @IsOptional()
   @IsUUID()
   workerId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Set true when creating a booking solely to request an interview/trial with workerId; skips requirement-hours window matching so any listed interview slot can be requested.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  forInterview?: boolean;
 
   @ApiPropertyOptional({
     description:
@@ -593,6 +602,12 @@ export class CustomerBookingView extends BookingView {
   @ApiProperty({ enum: CUSTOMER_ALLOWED_ACTIONS, isArray: true })
   allowedActions!: CustomerAllowedAction[];
   @ApiProperty({ type: BookingRatingView }) rating!: BookingRatingView;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'ID of an open interview or trial session, if any.',
+  })
+  openInterviewId?: string | null;
 }
 
 export class CustomerBookingDetailView extends CustomerBookingView {

@@ -66,6 +66,29 @@ export class InterviewRepository {
     });
   }
 
+  async hasConfirmedSlotConflict(
+    workerId: string,
+    preferredAt: Date,
+    slotMinutes: number,
+    excludeInterviewId?: string,
+    db: Db = this.prisma,
+  ): Promise<boolean> {
+    const ms = slotMinutes * 60_000;
+    const conflict = await db.interviewTrial.findFirst({
+      where: {
+        status: 'CONFIRMED',
+        ...(excludeInterviewId ? { id: { not: excludeInterviewId } } : {}),
+        booking: { workerId },
+        scheduledAt: {
+          gt: new Date(preferredAt.getTime() - ms),
+          lt: new Date(preferredAt.getTime() + ms),
+        },
+      },
+      select: { id: true },
+    });
+    return conflict !== null;
+  }
+
   async listForBooking(bookingId: string): Promise<InterviewRecord[]> {
     return await this.prisma.interviewTrial.findMany({
       where: { bookingId },

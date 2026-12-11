@@ -226,6 +226,7 @@ export class BookingService {
           dto.budgetMaxMinor ?? null,
           dto.budgetPeriod ?? null,
           dto.requirementNote ?? null,
+          ...(dto.forInterview ? [true] : []),
         ]),
       )
       .digest('hex');
@@ -287,15 +288,19 @@ export class BookingService {
       addressId = address.id;
     }
     if (dto.workerId) {
-      await this.assertEligible(dto.workerId, {
-        categoryId: category.id,
-        areaId: area.id,
-        engagement: dto.engagement,
-        fromMinute,
-        toMinute,
-        customerUserId,
-        startDate: dto.startDate,
-      });
+      await this.assertEligible(
+        dto.workerId,
+        {
+          categoryId: category.id,
+          areaId: area.id,
+          engagement: dto.engagement,
+          fromMinute,
+          toMinute,
+          customerUserId,
+          startDate: dto.startDate,
+        },
+        { skipWindow: dto.forInterview === true },
+      );
     }
     try {
       const id = await this.repository.transaction(async (tx) => {
@@ -1803,7 +1808,7 @@ export class BookingService {
       requestedStartDate?: string | null;
       excludeBookingId?: string;
     },
-    options: { tx?: Prisma.TransactionClient; lock?: boolean } = {},
+    options: { tx?: Prisma.TransactionClient; lock?: boolean; skipWindow?: boolean } = {},
   ): Promise<void> {
     const eligible = await this.search.isEligible({
       forCustomerUserId: requirement.customerUserId,
@@ -1811,7 +1816,9 @@ export class BookingService {
       categoryId: requirement.categoryId,
       areaId: requirement.areaId,
       engagement: requirement.engagement,
-      window: { fromMinute: requirement.fromMinute, toMinute: requirement.toMinute },
+      ...(options.skipWindow
+        ? {}
+        : { window: { fromMinute: requirement.fromMinute, toMinute: requirement.toMinute } }),
       skipBusy: true,
     });
     if (!eligible) {
@@ -1822,6 +1829,7 @@ export class BookingService {
         [{ field: 'workerId', messages: ['the worker is not eligible for this booking'] }],
       );
     }
+    if (options.skipWindow) return;
     // Double-booking rule: a worker already booked for an overlapping time (same dates, overlapping hours) cannot be taken for this one.
     // Other hours of the same day, and any time after the other service ends, stay bookable.
     if (options.tx && options.lock) await this.repository.lockWorker(workerId, options.tx);
@@ -1932,10 +1940,13 @@ export class BookingService {
           .map((b) => b.workerId!),
       ),
     ];
-    const [rated, displays, rebookable] = await Promise.all([
+    const [rated, displays, rebookable, openInterviews] = await Promise.all([
       this.hooks.ratedBookingIds(bookings.map((b) => b.id)),
       this.workerDisplays(shown),
       this.rebookable(bookings),
+      typeof this.interviews?.findOpen === 'function'
+        ? Promise.all(bookings.map((b) => this.interviews.findOpen(b.id)))
+        : Promise.resolve(bookings.map(() => null)),
     ]);
     return bookings.map((b, i) => {
       const rating = evaluateRatingEligibility(b, {
@@ -1953,6 +1964,7 @@ export class BookingService {
             : null,
         allowedActions: actions,
         rating: { rated: rated.has(b.id), eligible: rating.eligible, code: rating.code },
+        openInterviewId: openInterviews[i]?.id ?? null,
       };
     });
   }

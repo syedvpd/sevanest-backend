@@ -1,0 +1,262 @@
+import { HttpStatus } from '@nestjs/common';
+import { DomainException } from '../../common/errors/domain.exception';
+import { BookingService } from './booking.service';
+import { InterviewErrorCode, InterviewService } from './interview.service';
+
+describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () => {
+  const baseBooking = {
+    id: 'booking-1',
+    customerUserId: 'customer-user-1',
+    categoryId: 'cat-1',
+    areaId: 'area-1',
+    engagement: 'PART_TIME' as const,
+    fromMinute: 540,
+    toMinute: 780,
+    status: 'MATCHED' as const,
+    workerId: 'worker-1',
+    addressId: null,
+    scheduleType: null,
+    scheduledAt: null,
+    startDate: null,
+    requestedStartDate: null,
+    budgetMinMinor: null,
+    budgetMaxMinor: null,
+    budgetPeriod: null,
+    requirementNote: null,
+    outcomeNote: null,
+    workerRespondedAt: null,
+    respondBy: null,
+    proposedSlotAt: null,
+    proposedSlotNote: null,
+    replacesBookingId: null,
+    cancelledByUserId: null,
+    idempotencyKey: null,
+    requestHash: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  describe('IT-028: forInterview skips requirement-hours window check on POST /bookings', () => {
+    function makeBookingService() {
+      const mockRepo = {
+        findByIdempotencyKey: jest.fn(() => Promise.resolve(null)),
+        transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb({})),
+        create: jest.fn(() => Promise.resolve({ ...baseBooking })),
+        lock: jest.fn(() => Promise.resolve({ ...baseBooking })),
+        update: jest.fn(() => Promise.resolve({ ...baseBooking })),
+        addEvent: jest.fn(() => Promise.resolve(undefined)),
+        hasLiveBookingWith: jest.fn(() => Promise.resolve(false)),
+        isWorkerBusy: jest.fn(() => Promise.resolve(false)),
+        findById: jest.fn(() => Promise.resolve({ ...baseBooking })),
+        findManyByIds: jest.fn(() => Promise.resolve([{ ...baseBooking }])),
+        listEvents: jest.fn(() => Promise.resolve([])),
+      };
+      const mockCategories = {
+        requireEnabledByCode: jest.fn(() =>
+          Promise.resolve({ id: 'cat-1', code: 'COOK', name: 'Cook', isEnabled: true }),
+        ),
+        assertEngagementOffered: jest.fn(() => Promise.resolve(undefined)),
+        findByIds: jest.fn(() =>
+          Promise.resolve([{ id: 'cat-1', code: 'COOK', name: 'Cook', isEnabled: true }]),
+        ),
+      };
+      const mockAreas = {
+        requireEnabled: jest.fn(() =>
+          Promise.resolve({ id: 'area-1', name: 'Madhapur', city: 'Hyderabad', isEnabled: true }),
+        ),
+        findByIds: jest.fn(() =>
+          Promise.resolve([{ id: 'area-1', name: 'Madhapur', city: 'Hyderabad', isEnabled: true }]),
+        ),
+      };
+      const mockWorkers = {
+        requireRefById: jest.fn(() => Promise.resolve({ id: 'worker-1', userId: 'worker-user-1' })),
+        displaySummaries: jest.fn(() => Promise.resolve(new Map())),
+        contactsByIds: jest.fn(() => Promise.resolve(new Map())),
+      };
+      const mockSearch = { isEligible: jest.fn(() => Promise.resolve(true)) };
+      const mockAudit = { record: jest.fn(() => Promise.resolve(undefined)) };
+      const mockOutbox = { notify: jest.fn(() => Promise.resolve(undefined)) };
+      const mockHooks = {
+        ratedBookingIds: jest.fn(() => Promise.resolve(new Set<string>())),
+      };
+      const mockCustomers = {
+        findActiveAddressForBooking: jest.fn(() => Promise.resolve(null)),
+      };
+      const mockLegal = { assertAccepted: jest.fn(() => Promise.resolve(undefined)) };
+      const mockAlerts = { record: jest.fn(() => Promise.resolve(undefined)) };
+      const mockConfig = {
+        travelBufferMinutes: 30,
+        ratingAllowEndedEarly: false,
+        ops: { workerResponseHours: 24 },
+      };
+      const mockInterviews = {
+        findOpen: jest.fn(() => Promise.resolve({ id: 'interview-1' })),
+      };
+
+      const service = new BookingService(
+        mockRepo as never,
+        mockCategories as never,
+        mockAreas as never,
+        mockWorkers as never,
+        mockSearch as never,
+        mockAudit as never,
+        mockOutbox as never,
+        mockHooks as never,
+        mockCustomers as never,
+        mockLegal as never,
+        mockAlerts as never,
+        mockConfig as never,
+        mockInterviews as never,
+      );
+
+      return { service, mockRepo, mockSearch, mockInterviews };
+    }
+
+    it('omits window and skips isWorkerBusy when forInterview=true', async () => {
+      const { service, mockRepo, mockSearch } = makeBookingService();
+      await service.create('customer-user-1', {
+        category: 'COOK',
+        areaId: 'area-1',
+        engagement: 'PART_TIME',
+        availableFrom: '09:00',
+        availableTo: '13:00',
+        workerId: 'worker-1',
+        forInterview: true,
+      });
+
+      expect(mockSearch.isEligible).toHaveBeenCalledWith(
+        expect.not.objectContaining({ window: expect.anything() }),
+      );
+      expect(mockRepo.isWorkerBusy).not.toHaveBeenCalled();
+    });
+
+    it('still checks window and isWorkerBusy when forInterview is not set', async () => {
+      const { service, mockRepo, mockSearch } = makeBookingService();
+      await service.create('customer-user-1', {
+        category: 'COOK',
+        areaId: 'area-1',
+        engagement: 'PART_TIME',
+        availableFrom: '09:00',
+        availableTo: '13:00',
+        workerId: 'worker-1',
+      });
+
+      expect(mockSearch.isEligible).toHaveBeenCalledWith(
+        expect.objectContaining({ window: { fromMinute: 540, toMinute: 780 } }),
+      );
+      expect(mockRepo.isWorkerBusy).toHaveBeenCalled();
+    });
+
+    it('IT-029: includes openInterviewId on customer booking detail', async () => {
+      const { service, mockInterviews } = makeBookingService();
+      const detail = await service.getMine('customer-user-1', 'booking-1');
+      expect(detail.openInterviewId).toBe('interview-1');
+
+      mockInterviews.findOpen.mockResolvedValueOnce(null as never);
+      const withoutOpen = await service.getMine('customer-user-1', 'booking-1');
+      expect(withoutOpen.openInterviewId).toBeNull();
+    });
+  });
+
+  describe('SLOT_TAKEN on InterviewService.request and reschedule', () => {
+    const futureIso = new Date(Date.now() + 24 * 60 * 60_000).toISOString();
+
+    function makeInterviewService(slotTaken: boolean) {
+      const createdRow = {
+        id: 'interview-1',
+        bookingId: 'booking-1',
+        type: 'INTERVIEW' as const,
+        status: 'REQUESTED' as const,
+        requestedByKind: 'CUSTOMER',
+        requestedByUserId: 'customer-user-1',
+        preferredAt: new Date(futureIso),
+        scheduledAt: null,
+        proposedAt: null,
+        proposedByKind: null,
+        note: null,
+        declineReason: null,
+        cancelReason: null,
+        outcomeNote: null,
+        completedAt: null,
+        cancelledAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+      const mockBookingRepo = {
+        transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb({})),
+        lock: jest.fn(() => Promise.resolve({ ...baseBooking })),
+        addEvent: jest.fn(() => Promise.resolve(undefined)),
+      };
+      const mockRepo = {
+        findOpen: jest.fn(() => Promise.resolve(null)),
+        findById: jest.fn(() => Promise.resolve({ ...createdRow })),
+        hasConfirmedSlotConflict: jest.fn(() => Promise.resolve(slotTaken)),
+        create: jest.fn(() => Promise.resolve({ ...createdRow })),
+        update: jest.fn(() => Promise.resolve({ ...createdRow })),
+      };
+      const mockWorkers = {
+        requireRefById: jest.fn(() => Promise.resolve({ id: 'worker-1', userId: 'worker-user-1' })),
+      };
+      const mockAudit = { record: jest.fn(() => Promise.resolve(undefined)) };
+      const mockOutbox = { notify: jest.fn(() => Promise.resolve(undefined)) };
+
+      const service = new InterviewService(
+        mockBookingRepo as never,
+        mockRepo as never,
+        {} as never,
+        mockWorkers as never,
+        mockAudit as never,
+        mockOutbox as never,
+        {} as never,
+      );
+
+      return { service, mockRepo };
+    }
+
+    it('throws 409 SLOT_TAKEN when requesting a slot already confirmed for the worker', async () => {
+      const { service } = makeInterviewService(true);
+      try {
+        await service.request(
+          'booking-1',
+          { bookingId: 'booking-1', type: 'INTERVIEW', preferredAt: futureIso },
+          { kind: 'CUSTOMER', userId: 'customer-user-1' },
+        );
+        throw new Error('Expected SLOT_TAKEN');
+      } catch (err) {
+        expect(err).toBeInstanceOf(DomainException);
+        const domainErr = err as DomainException;
+        expect(domainErr.getStatus()).toBe(HttpStatus.CONFLICT);
+        expect(domainErr.code).toBe(InterviewErrorCode.SLOT_TAKEN);
+      }
+    });
+
+    it('creates the interview when the slot is free', async () => {
+      const { service, mockRepo } = makeInterviewService(false);
+      const res = await service.request(
+        'booking-1',
+        { bookingId: 'booking-1', type: 'INTERVIEW', preferredAt: futureIso },
+        { kind: 'CUSTOMER', userId: 'customer-user-1' },
+      );
+      expect(mockRepo.create).toHaveBeenCalled();
+      expect(res.id).toBe('interview-1');
+    });
+
+    it('throws 409 SLOT_TAKEN when rescheduling to a slot already confirmed for the worker', async () => {
+      const { service } = makeInterviewService(true);
+      const otherFutureIso = new Date(Date.now() + 48 * 60 * 60_000).toISOString();
+      try {
+        await service.reschedule(
+          'interview-1',
+          { preferredAt: otherFutureIso },
+          { kind: 'CUSTOMER', userId: 'customer-user-1' },
+        );
+        throw new Error('Expected SLOT_TAKEN');
+      } catch (err) {
+        expect(err).toBeInstanceOf(DomainException);
+        const domainErr = err as DomainException;
+        expect(domainErr.getStatus()).toBe(HttpStatus.CONFLICT);
+        expect(domainErr.code).toBe(InterviewErrorCode.SLOT_TAKEN);
+      }
+    });
+  });
+});
