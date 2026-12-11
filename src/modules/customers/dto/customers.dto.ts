@@ -20,6 +20,11 @@ const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
 const lowerTrim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
+/** Round finite coordinates to 6 decimals (matching Decimal(9, 6)) so GPS values with extra precision still save. */
+const roundCoordinate = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.round(value * 1e6) / 1e6
+    : value;
 
 /*
  * Length caps below are TECHNICAL bounds that stop absurd payloads. The specs set no field limits (Q-12), so they are
@@ -117,6 +122,7 @@ export class CreateAddressDto {
     type: Number,
   })
   @IsOptional()
+  @Transform(roundCoordinate)
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 6 })
   @Min(-90)
   @Max(90)
@@ -124,6 +130,7 @@ export class CreateAddressDto {
 
   @ApiPropertyOptional({ minimum: -180, maximum: 180, nullable: true, type: Number })
   @IsOptional()
+  @Transform(roundCoordinate)
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 6 })
   @Min(-180)
   @Max(180)
