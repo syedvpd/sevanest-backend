@@ -1,3 +1,6 @@
+import { ArgumentMetadata } from '@nestjs/common';
+import { createValidationPipe } from '../../common/pipes/validation.pipe';
+import { SearchWorkersQuery } from './dto/search.dto';
 import { SearchService } from './search.service';
 import type { EligibleWorker } from './search.types';
 
@@ -88,5 +91,36 @@ describe('SearchService.listSlots same-day lead time', () => {
     expect(takenStarts).toHaveBeenCalledWith(WORKER_ID, '2026-11-05', expect.any(Array), 60);
     expect(view.slots).not.toContain('16:20');
     expect(view.slots).toContain('17:20');
+  });
+
+  it('listSlotsSummary returns 14 days with slot counts', async () => {
+    jest.useFakeTimers().setSystemTime(NOW_16_01_IST);
+    const { service } = serviceWith({ startMinute: 560, endMinute: 680 });
+
+    const summary = await service.listSlotsSummary(WORKER_ID, CUSTOMER_ID);
+
+    expect(summary.horizonDays).toBe(14);
+    expect(summary.slotMinutes).toBe(60);
+    expect(summary.days).toHaveLength(14);
+    expect(summary.days[0]).toEqual({ date: '2026-11-05', availableCount: 0, hasSlots: false });
+    expect(summary.days[1]).toEqual({ date: '2026-11-06', availableCount: 2, hasSlots: true });
+  });
+});
+
+describe('SearchWorkersQuery weekdays and budgetMaxMinor', () => {
+  it('parses comma-separated weekdays and budgetMaxMinor', async () => {
+    const pipe = createValidationPipe();
+    const meta: ArgumentMetadata = { type: 'query', metatype: SearchWorkersQuery };
+    const query = (await pipe.transform(
+      {
+        category: 'COOK',
+        areaId: '11111111-1111-4111-8111-111111111111',
+        weekdays: 'mon,wed',
+        budgetMaxMinor: '1200000',
+      },
+      meta,
+    )) as SearchWorkersQuery;
+    expect(query.weekdays).toEqual(['MON', 'WED']);
+    expect(query.budgetMaxMinor).toBe(1200000);
   });
 });

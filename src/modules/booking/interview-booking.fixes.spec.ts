@@ -277,5 +277,22 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
         expect(domainErr.code).toBe(InterviewErrorCode.SLOT_TAKEN);
       }
     });
+
+    it('throws 409 SLOT_TAKEN when worker accepts a REQUESTED interview for a slot already taken', async () => {
+      const { service } = makeInterviewService(true);
+      try {
+        await service.accept('interview-1', {
+          kind: 'WORKER',
+          userId: 'worker-user-1',
+          workerId: 'worker-1',
+        });
+        throw new Error('Expected SLOT_TAKEN');
+      } catch (err) {
+        expect(err).toBeInstanceOf(DomainException);
+        const domainErr = err as DomainException;
+        expect(domainErr.getStatus()).toBe(HttpStatus.CONFLICT);
+        expect(domainErr.code).toBe(InterviewErrorCode.SLOT_TAKEN);
+      }
+    });
   });
 });

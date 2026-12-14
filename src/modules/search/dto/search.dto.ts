@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
   IsIn,
   IsInt,
   IsNumber,
@@ -14,10 +17,23 @@ import {
 import { PageQueryDto } from '../../../common/pagination/pagination';
 import { LANGUAGE_CODE } from '../../../common/validation/language';
 import { TIME_OF_DAY } from '../../availability/domain/time-windows';
+import { DAYS_OF_WEEK, type DayOfWeek } from '../../availability/dto/availability.dto';
 import { ENGAGEMENTS, type Engagement } from '../search.types';
 
 const trim = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
+
+const toWeekdays = ({ value }: { value: unknown }): unknown => {
+  if (value === undefined || value === null || value === '') return undefined;
+  const raw: unknown[] = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split(',')
+      : [value];
+  return raw
+    .map((v) => (typeof v === 'string' ? v.trim().toUpperCase() : v))
+    .filter((v) => v !== '');
+};
 
 export class SearchWorkersQuery extends PageQueryDto {
   @ApiProperty({ example: 'HOUSE_MAID', description: 'Category code; only enabled categories.' })
@@ -115,6 +131,32 @@ export class SearchWorkersQuery extends PageQueryDto {
   @Min(-180)
   @Max(180)
   longitude?: number;
+
+  @ApiPropertyOptional({
+    enum: DAYS_OF_WEEK,
+    isArray: true,
+    description: 'Filter workers available on all of these weekdays (comma-separated or repeated).',
+  })
+  @IsOptional()
+  @Transform(toWeekdays)
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(DAYS_OF_WEEK.length)
+  @IsIn(DAYS_OF_WEEK, { each: true })
+  weekdays?: DayOfWeek[];
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    maximum: 100_000_000,
+    description:
+      'Maximum budget in paise (minor units). Matches workers with expectedSalary <= budgetMaxMinor / 100 (or no expectedSalary set).',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  budgetMaxMinor?: number;
 }
 
 export const INTERVIEW_BLOCK_REASONS = ['VERIFICATION_PENDING'] as const;
@@ -323,4 +365,16 @@ export class WorkerSlotsView {
     description: 'Free start times (HH:mm, India time), earliest first.',
   })
   slots!: string[];
+}
+
+export class WorkerSlotsSummaryDayView {
+  @ApiProperty({ example: '2026-12-14' }) date!: string;
+  @ApiProperty({ example: 4 }) availableCount!: number;
+  @ApiProperty({ example: true }) hasSlots!: boolean;
+}
+
+export class WorkerSlotsSummaryView {
+  @ApiProperty({ example: 14 }) horizonDays!: number;
+  @ApiProperty({ example: 60 }) slotMinutes!: number;
+  @ApiProperty({ type: [WorkerSlotsSummaryDayView] }) days!: WorkerSlotsSummaryDayView[];
 }

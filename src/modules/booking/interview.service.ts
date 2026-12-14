@@ -182,7 +182,7 @@ export class InterviewService {
                   name: d.name,
                   initials: d.initials,
                   photoUrl: d.photoUrl,
-                  phone: c?.phone ?? null,
+                  phone: i.status === 'CONFIRMED' ? (c?.phone ?? null) : null,
                 }
               : null,
         };
@@ -282,7 +282,7 @@ export class InterviewService {
                 name: d.name,
                 initials: d.initials,
                 photoUrl: d.photoUrl,
-                phone: c?.phone ?? null,
+                phone: session.status === 'CONFIRMED' ? (c?.phone ?? null) : null,
               }
             : null,
       };
@@ -345,6 +345,9 @@ export class InterviewService {
     return this.session(interviewId, actor, ['WORKER', 'ADMIN'], async (booking, s, tx) => {
       if (s.status === 'CONFIRMED') return s;
       this.requireStatus(s, ['REQUESTED']);
+      if (booking.workerId) {
+        await this.assertSlotAvailable(booking.workerId, s.preferredAt, tx, s.id);
+      }
       const updated = await this.repo.update(
         s.id,
         { status: 'CONFIRMED', scheduledAt: s.preferredAt },
@@ -432,6 +435,9 @@ export class InterviewService {
         throw this.invalid('proposedAt', 'the proposed time has already passed');
       }
       const at = s.proposedAt;
+      if (booking.workerId) {
+        await this.assertSlotAvailable(booking.workerId, at, tx, s.id);
+      }
       const updated = await this.repo.update(
         s.id,
         { status: 'CONFIRMED', scheduledAt: at, proposedAt: null, proposedByKind: null },

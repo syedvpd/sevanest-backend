@@ -252,7 +252,8 @@ export class InterviewWorkerView {
   @ApiPropertyOptional({
     nullable: true,
     type: String,
-    description: 'Worker contact phone number (E.164) for calling during interviews.',
+    description:
+      'Worker contact phone number (E.164); returned only while the interview is CONFIRMED.',
   })
   phone?: string | null;
 }

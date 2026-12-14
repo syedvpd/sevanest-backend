@@ -20,6 +20,10 @@ export interface EligibleWorkerCriteria {
   minExperienceMonths?: number;
   /** Minimum average rating (only workers with at least one rating qualify). */
   minRating?: number;
+  /** Required working days (e.g. ['MON', 'WED']). */
+  weekdays?: string[];
+  /** Maximum expected salary in minor units (paise). */
+  budgetMaxMinor?: number;
   /** With a window: the date the work starts (YYYY-MM-DD, India). Workers already booked for an overlapping time on the overlapping dates are not eligible. Defaults to today. */
   startDate?: string;
   /** Booking's own check for "is this worker busy" is separate (409), so it asks eligibility without the busy rule. */

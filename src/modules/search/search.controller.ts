@@ -19,6 +19,7 @@ import {
   SlotsQuery,
   WorkerCard,
   WorkerReviewView,
+  WorkerSlotsSummaryView,
   WorkerSlotsView,
 } from './dto/search.dto';
 import { SearchService } from './search.service';
@@ -111,12 +112,26 @@ export class SearchController {
     return this.search.listReviews(workerId, query, user.userId);
   }
 
+  @Get(':workerId/slots/summary')
+  @ApiModelResponse(WorkerSlotsSummaryView)
+  @ApiOperation({
+    summary: '14-day summary of free interview/trial slot counts per day',
+    description:
+      'Returns availableCount and hasSlots for each of the next 14 days (today included) so calendar pickers can mark empty days in one call.',
+  })
+  slotsSummary(
+    @Param('workerId', ParseUUIDPipe) workerId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<WorkerSlotsSummaryView> {
+    return this.search.listSlotsSummary(workerId, user.userId);
+  }
+
   @Get(':workerId/slots')
   @ApiModelResponse(WorkerSlotsView)
   @ApiOperation({
     summary: 'Free interview or trial start times of a worker on one date',
     description:
-      'One-hour slots inside the worker availability windows, minus held bookings and confirmed interviews, within the next 14 days (today included; today only from one hour ahead). 404 WORKER_NOT_FOUND exactly as for the profile; 400 for a date outside the horizon.',
+      'One-hour slots inside the worker availability windows, minus held bookings and confirmed interviews, within the next 14 days (today included; same-day starts only have to be in the future per D-106). 404 WORKER_NOT_FOUND exactly as for the profile; 400 for a date outside the horizon.',
   })
   slots(
     @Param('workerId', ParseUUIDPipe) workerId: string,

@@ -407,6 +407,37 @@ export class SearchRepository {
         Prisma.sql`EXISTS (SELECT 1 FROM worker_rating_summaries rs WHERE rs.worker_id = wp.id AND rs.rating_count > 0 AND rs.rating_sum::float8 / rs.rating_count >= ${c.minRating})`,
       );
     }
+    if (c.weekdays && c.weekdays.length > 0) {
+      const engagementFilter = c.engagement
+        ? Prisma.sql`AND wwp.engagement_preference = ${c.engagement}::"EngagementPreference"`
+        : Prisma.empty;
+      conditions.push(
+        Prisma.sql`EXISTS (
+          SELECT 1 FROM worker_work_preferences wwp
+          WHERE wwp.worker_id = wp.id
+            ${engagementFilter}
+            AND (cardinality(wwp.available_days) = 0 OR wwp.available_days @> ${c.weekdays}::text[])
+        )`,
+      );
+    }
+    if (c.budgetMaxMinor !== undefined) {
+      const maxRupees = c.budgetMaxMinor / 100;
+      if (c.engagement) {
+        conditions.push(
+          Prisma.sql`(COALESCE(
+            (SELECT wwp.expected_salary FROM worker_work_preferences wwp WHERE wwp.worker_id = wp.id AND wwp.engagement_preference = ${c.engagement}::"EngagementPreference"),
+            wp.expected_salary
+          ) IS NULL OR COALESCE(
+            (SELECT wwp.expected_salary FROM worker_work_preferences wwp WHERE wwp.worker_id = wp.id AND wwp.engagement_preference = ${c.engagement}::"EngagementPreference"),
+            wp.expected_salary
+          ) <= ${maxRupees})`,
+        );
+      } else {
+        conditions.push(
+          Prisma.sql`(wp.expected_salary IS NULL OR wp.expected_salary <= ${maxRupees})`,
+        );
+      }
+    }
     conditions.push(this.notBlocked(c.forCustomerUserId));
     return Prisma.join(conditions, ' AND ');
   }

@@ -17,6 +17,7 @@ import {
   TopRatedWorkerView,
   ReviewSummaryView,
   WorkerReviewView,
+  WorkerSlotsSummaryView,
   WorkerSlotsView,
 } from './dto/search.dto';
 import { SearchRepository } from './search.repository';
@@ -41,6 +42,8 @@ export interface RequirementInput {
   language?: string;
   minExperienceMonths?: number;
   minRating?: number;
+  weekdays?: string[];
+  budgetMaxMinor?: number;
   /** DISTANCE_ASC: where the job is (both or neither). */
   latitude?: number;
   longitude?: number;
@@ -207,6 +210,45 @@ export class SearchService {
       horizonDays: SLOT_HORIZON_DAYS,
       slots: starts.filter((m) => !taken.has(m)).map(toText),
     };
+  }
+
+  /** Summary of free interview/trial slot counts across the 14-day horizon for calendar indicators. */
+  async listSlotsSummary(
+    workerId: string,
+    customerUserId?: string,
+  ): Promise<WorkerSlotsSummaryView> {
+    const slotMinutes = INTERVIEW_SLOT_MINUTES;
+    const today = indiaToday();
+    const card = await this.getProfile(workerId, customerUserId);
+    const nowIst = new Date(Date.now() + 330 * 60_000);
+    const todayEarliest = nowIst.getUTCHours() * 60 + nowIst.getUTCMinutes();
+
+    const baseStarts: number[] = [];
+    for (const window of card.availability) {
+      for (
+        let m = toMinutes(window.start);
+        m + slotMinutes <= toMinutes(window.end);
+        m += slotMinutes
+      ) {
+        if (!baseStarts.includes(m)) baseStarts.push(m);
+      }
+    }
+    baseStarts.sort((a, b) => a - b);
+
+    const baseDate = new Date(`${today}T00:00:00.000Z`);
+    const days = await Promise.all(
+      Array.from({ length: SLOT_HORIZON_DAYS }, async (_, offset) => {
+        const d = new Date(baseDate);
+        d.setUTCDate(d.getUTCDate() + offset);
+        const date = d.toISOString().slice(0, 10);
+        const starts = offset === 0 ? baseStarts.filter((m) => m >= todayEarliest) : baseStarts;
+        const taken = await this.repository.takenStarts(workerId, date, starts, slotMinutes);
+        const availableCount = starts.filter((m) => !taken.has(m)).length;
+        return { date, availableCount, hasSlots: availableCount > 0 };
+      }),
+    );
+
+    return { horizonDays: SLOT_HORIZON_DAYS, slotMinutes, days };
   }
 
   async getProfile(workerId: string, customerUserId?: string): Promise<WorkerCard> {
@@ -384,6 +426,8 @@ export class SearchService {
       language: input.language,
       minExperienceMonths: input.minExperienceMonths,
       minRating: input.minRating,
+      weekdays: input.weekdays,
+      budgetMaxMinor: input.budgetMaxMinor,
       forCustomerUserId: input.forCustomerUserId,
       excludeWorkerId: input.excludeWorkerId,
       ...(input.latitude !== undefined && input.longitude !== undefined
