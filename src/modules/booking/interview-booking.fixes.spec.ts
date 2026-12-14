@@ -53,11 +53,11 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
       };
       const mockCategories = {
         requireEnabledByCode: jest.fn(() =>
-          Promise.resolve({ id: 'cat-1', code: 'COOK', name: 'Cook', isEnabled: true }),
+          Promise.resolve({ id: 'cat-1', code: 'DRIVER', name: 'Driver', isEnabled: true }),
         ),
         assertEngagementOffered: jest.fn(() => Promise.resolve(undefined)),
         findByIds: jest.fn(() =>
-          Promise.resolve([{ id: 'cat-1', code: 'COOK', name: 'Cook', isEnabled: true }]),
+          Promise.resolve([{ id: 'cat-1', code: 'DRIVER', name: 'Driver', isEnabled: true }]),
         ),
       };
       const mockAreas = {
@@ -83,7 +83,10 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
         findActiveAddressForBooking: jest.fn(() => Promise.resolve(null)),
       };
       const mockLegal = { assertAccepted: jest.fn(() => Promise.resolve(undefined)) };
-      const mockAlerts = { record: jest.fn(() => Promise.resolve(undefined)) };
+      const mockAlerts = {
+        record: jest.fn(() => Promise.resolve(undefined)),
+        autoResolve: jest.fn(() => Promise.resolve(undefined)),
+      };
       const mockConfig = {
         travelBufferMinutes: 30,
         ratingAllowEndedEarly: false,
@@ -115,7 +118,7 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
     it('omits window and skips isWorkerBusy when forInterview=true', async () => {
       const { service, mockRepo, mockSearch } = makeBookingService();
       await service.create('customer-user-1', {
-        category: 'COOK',
+        category: 'DRIVER',
         areaId: 'area-1',
         engagement: 'PART_TIME',
         availableFrom: '09:00',
@@ -133,7 +136,7 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
     it('still checks window and isWorkerBusy when forInterview is not set', async () => {
       const { service, mockRepo, mockSearch } = makeBookingService();
       await service.create('customer-user-1', {
-        category: 'COOK',
+        category: 'DRIVER',
         areaId: 'area-1',
         engagement: 'PART_TIME',
         availableFrom: '09:00',

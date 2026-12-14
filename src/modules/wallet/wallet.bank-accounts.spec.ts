@@ -5,6 +5,7 @@ import type { WorkersService } from '../workers/workers.service';
 import { WalletService } from './wallet.service';
 import type { WalletRepository } from './wallet.repository';
 import { WalletErrorCode } from './wallet.constants';
+import { decryptSensitiveField, isEncryptedField } from '../../common/crypto/field-encryption';
 import type { Prisma, WorkerBankAccount } from '../../generated/prisma/client';
 
 describe('Worker Bank Accounts Management (Track B)', () => {
@@ -152,7 +153,6 @@ describe('Worker Bank Accounts Management (Track B)', () => {
       expect(mockRepo.createBankAccount).toHaveBeenCalledWith(
         expect.objectContaining({
           workerId: 'worker-1',
-          accountNumber: '123456789012',
           accountNumberMasked: '••••••••9012',
           ifsc: 'SBIN0001234',
           isPrimary: true,
@@ -160,6 +160,11 @@ describe('Worker Bank Accounts Management (Track B)', () => {
         }),
         expect.anything(),
       );
+      const createArg = (mockRepo.createBankAccount as jest.Mock).mock.calls[0][0] as {
+        accountNumber: string;
+      };
+      expect(isEncryptedField(createArg.accountNumber)).toBe(true);
+      expect(decryptSensitiveField(createArg.accountNumber)).toBe('123456789012');
       expect(created.isPrimary).toBe(true);
     });
 
@@ -207,12 +212,16 @@ describe('Worker Bank Accounts Management (Track B)', () => {
       expect(mockRepo.updateBankAccount).toHaveBeenCalledWith(
         mockAccount1.id,
         expect.objectContaining({
-          accountNumber: '123456789999',
           accountNumberMasked: '••••••••9999',
           verificationStatus: 'PENDING',
         }),
         expect.anything(),
       );
+      const updateArg = (mockRepo.updateBankAccount as jest.Mock).mock.calls[0][1] as {
+        accountNumber: string;
+      };
+      expect(isEncryptedField(updateArg.accountNumber)).toBe(true);
+      expect(decryptSensitiveField(updateArg.accountNumber)).toBe('123456789999');
     });
 
     it('rejects account number modification when active withdrawal is in progress', async () => {

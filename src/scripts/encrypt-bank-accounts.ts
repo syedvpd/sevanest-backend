@@ -28,7 +28,9 @@ async function main(): Promise<void> {
       updated++;
     }
     await db.query('COMMIT');
-    console.log(`Bank account encryption backfill complete: ${updated} updated, ${rows.length - updated} already encrypted.`);
+    console.log(
+      `Bank account encryption backfill complete: ${updated} updated, ${rows.length - updated} already encrypted.`,
+    );
   } catch (err) {
     await db.query('ROLLBACK');
     throw err;

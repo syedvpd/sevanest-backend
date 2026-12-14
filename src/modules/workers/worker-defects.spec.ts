@@ -5,7 +5,7 @@ import { indiaToday } from '../../common/time/india';
 import { AvailabilityService } from '../availability/availability.service';
 import { UpdateAvailabilityDto } from '../availability/dto/availability.dto';
 import { notificationContent } from '../notifications/notifications.service';
-import { CreateSupportTicketDto } from '../support/dto/support.dto';
+import { CreateTicketDto } from '../support/dto/support.dto';
 import { WorkersService } from './workers.service';
 
 describe('Worker app defect fixes (DEF-001, DEF-002, DEF-016, DEF-021)', () => {
@@ -22,7 +22,6 @@ describe('Worker app defect fixes (DEF-001, DEF-002, DEF-016, DEF-021)', () => {
         {} as never,
         {} as never,
         { record: jest.fn() } as never,
-        {} as never,
         {} as never,
         {} as never,
         {} as never,
@@ -83,17 +82,21 @@ describe('Worker app defect fixes (DEF-001, DEF-002, DEF-016, DEF-021)', () => {
       const service = new AvailabilityService(
         mockRepo as never,
         {} as never,
-        { requireByUserId: jest.fn(() => Promise.resolve({ id: 'worker-1' })) } as never,
+        { requireRefByUserId: jest.fn(() => Promise.resolve({ workerId: 'worker-1' })) } as never,
         {} as never,
         { record: jest.fn(() => Promise.resolve(undefined)) } as never,
       );
-      const res = await service.update(
-        { kind: 'self', userId: 'user-1' },
-        { availableDays: ['MON', 'TUE'], chargePeriod: 'MONTHLY' },
-      );
+      const res = await service.updateMine('user-1', {
+        availableDays: ['MON', 'TUE'],
+        chargePeriod: 'MONTHLY',
+      });
       expect(mockRepo.upsertArrangement).toHaveBeenCalledWith(
         'worker-1',
-        { engagementPreference: 'PART_TIME', availableDays: ['MON', 'TUE'], chargePeriod: 'MONTHLY' },
+        {
+          engagementPreference: 'PART_TIME',
+          availableDays: ['MON', 'TUE'],
+          chargePeriod: 'MONTHLY',
+        },
         expect.anything(),
       );
       expect(res.availableDays).toEqual(['MON', 'TUE']);
@@ -121,17 +124,25 @@ describe('Worker app defect fixes (DEF-001, DEF-002, DEF-016, DEF-021)', () => {
   describe('DEF-021: Support CreateSupportTicketDto bookingReference', () => {
     it('accepts a valid UUID bookingReference and rejects non-UUIDs', async () => {
       const pipe = createValidationPipe();
-      const meta: ArgumentMetadata = { type: 'body', metatype: CreateSupportTicketDto };
+      const meta: ArgumentMetadata = { type: 'body', metatype: CreateTicketDto };
       const validId = '11111111-1111-4111-8111-111111111111';
       const dto = (await pipe.transform(
-        { categoryId: validId, description: 'Need help with this booking', bookingReference: validId },
+        {
+          categoryId: validId,
+          description: 'Need help with this booking',
+          bookingReference: validId,
+        },
         meta,
-      )) as CreateSupportTicketDto;
+      )) as CreateTicketDto;
       expect(dto.bookingReference).toBe(validId);
 
       await expect(
         pipe.transform(
-          { categoryId: validId, description: 'Need help with this booking', bookingReference: 'BK-123' },
+          {
+            categoryId: validId,
+            description: 'Need help with this booking',
+            bookingReference: 'BK-123',
+          },
           meta,
         ),
       ).rejects.toBeInstanceOf(DomainException);

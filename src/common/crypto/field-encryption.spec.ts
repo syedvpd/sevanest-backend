@@ -1,8 +1,4 @@
-import {
-  decryptSensitiveField,
-  encryptSensitiveField,
-  isEncryptedField,
-} from './field-encryption';
+import { decryptSensitiveField, encryptSensitiveField, isEncryptedField } from './field-encryption';
 
 describe('field-encryption (DEF-022)', () => {
   it('encrypts and decrypts a bank account number with AES-256-GCM', () => {

@@ -38,6 +38,50 @@ import { WorkerBlacklistHooks } from './worker-blacklist.hooks';
 import { WorkerSubmissionRegistry } from './worker-submission.registry';
 import { ProfileScalarUpdate, WorkerRecord, WorkersRepository } from './workers.repository';
 
+const MIN_WORKER_AGE_YEARS = 18;
+
+function adultDobCutoff(today: string): string {
+  const [y, m, d] = today.split('-').map(Number);
+  const cutoffYear = y - MIN_WORKER_AGE_YEARS;
+  const maxDay = new Date(Date.UTC(cutoffYear, m, 0)).getUTCDate();
+  const cutoffDay = Math.min(d, maxDay);
+  return `${String(cutoffYear).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(cutoffDay).padStart(2, '0')}`;
+}
+
+function parseWorkerAdultDob(dateOfBirth: string): Date {
+  if (!isRealDate(dateOfBirth)) {
+    throw new DomainException(
+      ErrorCode.VALIDATION_FAILED,
+      'Request validation failed',
+      HttpStatus.BAD_REQUEST,
+      [{ field: 'dateOfBirth', messages: ['must be a real date (YYYY-MM-DD)'] }],
+    );
+  }
+  const today = indiaToday();
+  if (dateOfBirth >= today) {
+    throw new DomainException(
+      ErrorCode.VALIDATION_FAILED,
+      'Request validation failed',
+      HttpStatus.BAD_REQUEST,
+      [{ field: 'dateOfBirth', messages: ['date of birth must be in the past'] }],
+    );
+  }
+  if (dateOfBirth > adultDobCutoff(today)) {
+    throw new DomainException(
+      ErrorCode.VALIDATION_FAILED,
+      'Request validation failed',
+      HttpStatus.BAD_REQUEST,
+      [
+        {
+          field: 'dateOfBirth',
+          messages: [`worker must be at least ${MIN_WORKER_AGE_YEARS} years old`],
+        },
+      ],
+    );
+  }
+  return new Date(`${dateOfBirth}T00:00:00.000Z`);
+}
+
 export const WorkersErrorCode = {
   WORKER_PROFILE_EXISTS: 'WORKER_PROFILE_EXISTS',
   WORKER_PROFILE_NOT_FOUND: 'WORKER_PROFILE_NOT_FOUND',
@@ -1096,50 +1140,6 @@ export class WorkersService {
     });
     return this.toProfileView(updated, await this.users.findById(updated.userId));
   }
-
-const MIN_WORKER_AGE_YEARS = 18;
-
-function adultDobCutoff(today: string): string {
-  const [y, m, d] = today.split('-').map(Number);
-  const cutoffYear = y - MIN_WORKER_AGE_YEARS;
-  const maxDay = new Date(Date.UTC(cutoffYear, m, 0)).getUTCDate();
-  const cutoffDay = Math.min(d, maxDay);
-  return `${String(cutoffYear).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(cutoffDay).padStart(2, '0')}`;
-}
-
-function parseWorkerAdultDob(dateOfBirth: string): Date {
-  if (!isRealDate(dateOfBirth)) {
-    throw new DomainException(
-      ErrorCode.VALIDATION_FAILED,
-      'Request validation failed',
-      HttpStatus.BAD_REQUEST,
-      [{ field: 'dateOfBirth', messages: ['must be a real date (YYYY-MM-DD)'] }],
-    );
-  }
-  const today = indiaToday();
-  if (dateOfBirth >= today) {
-    throw new DomainException(
-      ErrorCode.VALIDATION_FAILED,
-      'Request validation failed',
-      HttpStatus.BAD_REQUEST,
-      [{ field: 'dateOfBirth', messages: ['date of birth must be in the past'] }],
-    );
-  }
-  if (dateOfBirth > adultDobCutoff(today)) {
-    throw new DomainException(
-      ErrorCode.VALIDATION_FAILED,
-      'Request validation failed',
-      HttpStatus.BAD_REQUEST,
-      [
-        {
-          field: 'dateOfBirth',
-          messages: [`worker must be at least ${MIN_WORKER_AGE_YEARS} years old`],
-        },
-      ],
-    );
-  }
-  return new Date(`${dateOfBirth}T00:00:00.000Z`);
-}
 
   // --- views ------------------------------------------------------------------------------------------------
 

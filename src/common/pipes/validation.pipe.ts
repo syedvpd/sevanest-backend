@@ -34,7 +34,10 @@ function findNulField(value: unknown, path = ''): string | null {
 }
 
 class SafeValidationPipe extends ValidationPipe {
-  override async transform(value: unknown, metadata: Parameters<ValidationPipe['transform']>[1]) {
+  override async transform(
+    value: unknown,
+    metadata: Parameters<ValidationPipe['transform']>[1],
+  ): Promise<unknown> {
     const nulField = findNulField(value);
     if (nulField) {
       throw new DomainException(
@@ -44,7 +47,7 @@ class SafeValidationPipe extends ValidationPipe {
         [{ field: nulField, messages: ['must not contain NUL characters'] }],
       );
     }
-    return super.transform(value, metadata);
+    return (await super.transform(value, metadata)) as unknown;
   }
 }
 

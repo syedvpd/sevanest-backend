@@ -1,9 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
-import {
-  decryptSensitiveField,
-  encryptSensitiveField,
-} from '../../common/crypto/field-encryption';
+import { decryptSensitiveField, encryptSensitiveField } from '../../common/crypto/field-encryption';
 import { DomainException } from '../../common/errors/domain.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { Page, skipFor } from '../../common/pagination/pagination';

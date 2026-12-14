@@ -146,7 +146,7 @@ export function notificationDedupeKey(
   return `${eventId}:${recipientId}:${channel}`;
 }
 
-const ENUM_PARAM_KEYS = new Set(['scheduleType', 'status', 'priority', 'checkType', 'category']);
+const ENUM_PARAM_KEYS = new Set(['scheduleType', 'status', 'priority', 'category']);
 
 function formatNotificationValue(key: string, value: string): string {
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
