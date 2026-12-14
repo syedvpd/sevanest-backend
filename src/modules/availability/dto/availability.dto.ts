@@ -143,6 +143,29 @@ export class UpdateAvailabilityDto {
   @ValidateNested({ each: true })
   @Type(() => CategoryPreferenceDto)
   categoryPreferences?: CategoryPreferenceDto[];
+
+  @ApiPropertyOptional({
+    enum: DAYS_OF_WEEK,
+    isArray: true,
+    description:
+      'Top-level available working days applied to the active arrangement(s) when arrangements[] is not sent.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(DAYS_OF_WEEK, { each: true })
+  availableDays?: DayOfWeek[];
+
+  @ApiPropertyOptional({
+    nullable: true,
+    enum: CHARGE_PERIODS,
+    type: String,
+    description:
+      'Top-level pay basis/period applied to the active arrangement(s) when arrangements[] is not sent.',
+  })
+  @IsOptional()
+  @IsIn(CHARGE_PERIODS)
+  chargePeriod?: ChargePeriod | null;
 }
 
 export class WorkArrangementDto {
@@ -432,4 +455,7 @@ export class WorkerAvailabilityResponse {
   @ApiProperty({ type: [TimeWindowResponse], description: 'Sorted by start.' })
   timeWindows!: TimeWindowResponse[];
   @ApiProperty({ type: [RoleAvailabilityView] }) roleAvailabilities!: RoleAvailabilityView[];
+  @ApiPropertyOptional({ enum: DAYS_OF_WEEK, isArray: true }) availableDays?: string[];
+  @ApiPropertyOptional({ nullable: true, enum: CHARGE_PERIODS, type: String })
+  chargePeriod?: string | null;
 }

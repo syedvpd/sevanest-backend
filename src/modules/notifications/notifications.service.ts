@@ -146,27 +146,71 @@ export function notificationDedupeKey(
   return `${eventId}:${recipientId}:${channel}`;
 }
 
+const ENUM_PARAM_KEYS = new Set(['scheduleType', 'status', 'priority', 'checkType', 'category']);
+
+function formatNotificationValue(key: string, value: string): string {
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) {
+      const formatted = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      }).format(date);
+      return `${formatted} IST`;
+    }
+  }
+  if (key === 'startDate' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (!Number.isNaN(date.getTime())) {
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'UTC',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(date);
+    }
+  }
+  if (ENUM_PARAM_KEYS.has(key) && /^[A-Z0-9_]+$/.test(value)) {
+    return value.toLowerCase().replace(/_/g, ' ');
+  }
+  return value;
+}
+
+export function formatNotificationParams(params: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    out[key] = formatNotificationValue(key, value);
+  }
+  return out;
+}
+
 /** Correct audience-specific reminder copy and genuine replacement-document copy at display/delivery time. */
 export function notificationContent(
   template: Pick<TemplateRecord, 'title' | 'body'> | null,
   event: string,
   params: Record<string, string>,
 ): { title: string | null; body: string } {
+  const formatted = formatNotificationParams(params);
   if (event === 'RECHECK_DUE' && params.audience === 'ADMIN') {
     return {
       title: 'Worker verification re-check due',
-      body: `A worker's ${params.checkType} verification is due for a re-check.`,
+      body: `A worker's ${formatted.checkType ?? ''} verification is due for a re-check.`,
     };
   }
   if (event === 'DOCUMENTS_SUBMITTED' && params.submissionType === 'RESUBMISSION') {
     return {
       title: 'Updated verification documents submitted',
-      body: `Updated documents were submitted for ${params.checkType} verification.`,
+      body: `Updated documents were submitted for ${formatted.checkType ?? ''} verification.`,
     };
   }
   return {
-    title: template?.title ? render(template.title, params) : null,
-    body: template ? render(template.body, params) : '',
+    title: template?.title ? render(template.title, formatted) : null,
+    body: template ? render(template.body, formatted) : '',
   };
 }
 

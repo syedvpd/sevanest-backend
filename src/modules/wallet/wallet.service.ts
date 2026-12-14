@@ -1,5 +1,9 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
+import {
+  decryptSensitiveField,
+  encryptSensitiveField,
+} from '../../common/crypto/field-encryption';
 import { DomainException } from '../../common/errors/domain.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { Page, skipFor } from '../../common/pagination/pagination';
@@ -93,7 +97,7 @@ export class WalletService {
           workerId,
           accountHolderName: dto.accountHolderName,
           bankName: dto.bankName,
-          accountNumber: dto.accountNumber,
+          accountNumber: encryptSensitiveField(dto.accountNumber),
           accountNumberMasked: maskAccountNumber(dto.accountNumber),
           ifsc: dto.ifscCode,
           isPrimary: shouldBePrimary,
@@ -136,7 +140,8 @@ export class WalletService {
     }
 
     if (
-      (dto.accountNumber !== undefined && dto.accountNumber !== existing.accountNumber) ||
+      (dto.accountNumber !== undefined &&
+        dto.accountNumber !== decryptSensitiveField(existing.accountNumber)) ||
       (dto.ifscCode !== undefined && dto.ifscCode !== existing.ifsc)
     ) {
       const inUse = await this.repository.hasActiveWithdrawals(accountId);
@@ -160,7 +165,7 @@ export class WalletService {
       if (dto.isPrimary !== undefined) updateData.isPrimary = dto.isPrimary;
 
       if (dto.accountNumber !== undefined) {
-        updateData.accountNumber = dto.accountNumber;
+        updateData.accountNumber = encryptSensitiveField(dto.accountNumber);
         updateData.accountNumberMasked = maskAccountNumber(dto.accountNumber);
         updateData.verificationStatus = 'PENDING';
       }

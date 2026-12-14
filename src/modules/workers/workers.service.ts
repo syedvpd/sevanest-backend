@@ -271,23 +271,7 @@ export class WorkersService {
   ): Promise<WorkerProfileResponse> {
     let dob: Date | null = null;
     if (dto.dateOfBirth) {
-      if (!isRealDate(dto.dateOfBirth)) {
-        throw new DomainException(
-          ErrorCode.VALIDATION_FAILED,
-          'Request validation failed',
-          HttpStatus.BAD_REQUEST,
-          [{ field: 'dateOfBirth', messages: ['must be a real date (YYYY-MM-DD)'] }],
-        );
-      }
-      if (dto.dateOfBirth >= indiaToday()) {
-        throw new DomainException(
-          ErrorCode.VALIDATION_FAILED,
-          'Request validation failed',
-          HttpStatus.BAD_REQUEST,
-          [{ field: 'dateOfBirth', messages: ['date of birth must be in the past'] }],
-        );
-      }
-      dob = new Date(`${dto.dateOfBirth}T00:00:00.000Z`);
+      dob = parseWorkerAdultDob(dto.dateOfBirth);
     }
 
     try {
@@ -489,23 +473,7 @@ export class WorkersService {
     }
     let dob: Date | null = null;
     if (dto.dateOfBirth) {
-      if (!isRealDate(dto.dateOfBirth)) {
-        throw new DomainException(
-          ErrorCode.VALIDATION_FAILED,
-          'Request validation failed',
-          HttpStatus.BAD_REQUEST,
-          [{ field: 'dateOfBirth', messages: ['must be a real date (YYYY-MM-DD)'] }],
-        );
-      }
-      if (dto.dateOfBirth >= indiaToday()) {
-        throw new DomainException(
-          ErrorCode.VALIDATION_FAILED,
-          'Request validation failed',
-          HttpStatus.BAD_REQUEST,
-          [{ field: 'dateOfBirth', messages: ['date of birth must be in the past'] }],
-        );
-      }
-      dob = new Date(`${dto.dateOfBirth}T00:00:00.000Z`);
+      dob = parseWorkerAdultDob(dto.dateOfBirth);
     }
 
     try {
@@ -930,22 +898,7 @@ export class WorkersService {
       );
     }
     if (dto.dateOfBirth !== undefined && dto.dateOfBirth !== null) {
-      if (!isRealDate(dto.dateOfBirth)) {
-        throw new DomainException(
-          ErrorCode.VALIDATION_FAILED,
-          'Request validation failed',
-          HttpStatus.BAD_REQUEST,
-          [{ field: 'dateOfBirth', messages: ['must be a real date (YYYY-MM-DD)'] }],
-        );
-      }
-      if (dto.dateOfBirth >= indiaToday()) {
-        throw new DomainException(
-          ErrorCode.VALIDATION_FAILED,
-          'Request validation failed',
-          HttpStatus.BAD_REQUEST,
-          [{ field: 'dateOfBirth', messages: ['date of birth must be in the past'] }],
-        );
-      }
+      parseWorkerAdultDob(dto.dateOfBirth);
     }
     if (dto.languages) {
       for (const language of dto.languages) {
@@ -1143,6 +1096,50 @@ export class WorkersService {
     });
     return this.toProfileView(updated, await this.users.findById(updated.userId));
   }
+
+const MIN_WORKER_AGE_YEARS = 18;
+
+function adultDobCutoff(today: string): string {
+  const [y, m, d] = today.split('-').map(Number);
+  const cutoffYear = y - MIN_WORKER_AGE_YEARS;
+  const maxDay = new Date(Date.UTC(cutoffYear, m, 0)).getUTCDate();
+  const cutoffDay = Math.min(d, maxDay);
+  return `${String(cutoffYear).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(cutoffDay).padStart(2, '0')}`;
+}
+
+function parseWorkerAdultDob(dateOfBirth: string): Date {
+  if (!isRealDate(dateOfBirth)) {
+    throw new DomainException(
+      ErrorCode.VALIDATION_FAILED,
+      'Request validation failed',
+      HttpStatus.BAD_REQUEST,
+      [{ field: 'dateOfBirth', messages: ['must be a real date (YYYY-MM-DD)'] }],
+    );
+  }
+  const today = indiaToday();
+  if (dateOfBirth >= today) {
+    throw new DomainException(
+      ErrorCode.VALIDATION_FAILED,
+      'Request validation failed',
+      HttpStatus.BAD_REQUEST,
+      [{ field: 'dateOfBirth', messages: ['date of birth must be in the past'] }],
+    );
+  }
+  if (dateOfBirth > adultDobCutoff(today)) {
+    throw new DomainException(
+      ErrorCode.VALIDATION_FAILED,
+      'Request validation failed',
+      HttpStatus.BAD_REQUEST,
+      [
+        {
+          field: 'dateOfBirth',
+          messages: [`worker must be at least ${MIN_WORKER_AGE_YEARS} years old`],
+        },
+      ],
+    );
+  }
+  return new Date(`${dateOfBirth}T00:00:00.000Z`);
+}
 
   // --- views ------------------------------------------------------------------------------------------------
 

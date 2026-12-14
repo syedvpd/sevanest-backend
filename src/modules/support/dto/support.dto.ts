@@ -73,6 +73,15 @@ export class CreateTicketDto {
   @Transform(trimOptional)
   @IsUUID()
   bookingId?: string;
+
+  @ApiPropertyOptional({
+    deprecated: true,
+    description: 'Deprecated alias for bookingId (UUID). Use bookingId instead.',
+  })
+  @IsOptional()
+  @Transform(trimOptional)
+  @IsUUID()
+  bookingReference?: string;
 }
 
 export class MyTicketListQuery extends PageQueryDto {

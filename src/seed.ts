@@ -8,8 +8,8 @@ import { AppConfigService } from './config/app-config.service';
 import { DatabaseModule } from './infrastructure/database/database.module';
 import { CategorySeedService } from './modules/service-categories/category-seed.service';
 import { ServiceCategoriesModule } from './modules/service-categories/service-categories.module';
+import { SupportRepository } from './modules/support/support.repository';
 import { SupportSeedService } from './modules/support/support-seed.service';
-import { SupportModule } from './modules/support/support.module';
 import { RbacSeedService } from './modules/users/rbac-seed.service';
 import { UsersModule } from './modules/users/users.module';
 
@@ -21,8 +21,8 @@ import { UsersModule } from './modules/users/users.module';
     RetentionRegistryModule,
     UsersModule,
     ServiceCategoriesModule,
-    SupportModule,
   ],
+  providers: [SupportRepository, SupportSeedService],
 })
 class SeedModule {}
 

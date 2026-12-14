@@ -187,13 +187,14 @@ export class SupportService {
         [{ field: 'categoryId', messages: ['categoryId must be an available category'] }],
       );
     }
-    if (dto.bookingId) await this.requireParty(creator, dto.bookingId);
+    const bookingId = dto.bookingId ?? dto.bookingReference ?? null;
+    if (bookingId) await this.requireParty(creator, bookingId);
     const ticket = await this.repository.transaction(async (tx) => {
       const created = await this.repository.create(
         {
           creatorUserId: creator.userId,
           creatorKind: creator.kind,
-          bookingId: dto.bookingId ?? null,
+          bookingId,
           categoryId: category.id,
           subject: dto.subject ?? null,
           description: dto.description,

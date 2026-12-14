@@ -51,4 +51,16 @@ describe('createValidationPipe', () => {
     expect(fields).toEqual(['address.city', 'count', 'name']);
     expect(JSON.stringify(error.details)).not.toContain('leak-me');
   });
+
+  it('rejects NUL characters in string fields with 400 VALIDATION_FAILED', async () => {
+    const attempt = pipe.transform(
+      { name: 'a', count: 1, address: { city: 'Hyd\0erabad' } },
+      metadata,
+    );
+    await expect(attempt).rejects.toBeInstanceOf(DomainException);
+    const error = (await attempt.catch((e: unknown) => e)) as DomainException;
+    expect(error.getStatus()).toBe(400);
+    expect(error.code).toBe('VALIDATION_FAILED');
+    expect(error.details?.[0]?.field).toBe('address.city');
+  });
 });

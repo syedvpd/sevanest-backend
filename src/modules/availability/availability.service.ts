@@ -20,6 +20,18 @@ export type AvailabilityActor =
   { kind: 'self'; userId: string } | { kind: 'admin'; actor: Actor & { userId: string } };
 
 function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityResponse {
+  const arrangements = record.arrangements.map((a) => ({
+    engagementPreference: a.engagementPreference,
+    expectedSalary: a.expectedSalary,
+    chargePeriod: a.chargePeriod ?? null,
+    availableDays: a.availableDays,
+    shiftPreference: a.shiftPreference,
+    timeWindows: a.windows.map((w) => ({
+      start: toText(w.startMinute),
+      end: toText(w.endMinute),
+    })),
+  }));
+  const primary = arrangements[0];
   return {
     engagementPreference: record.engagementPreference,
     engagementPreferences: record.engagementPreferences,
@@ -27,17 +39,7 @@ function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityRespons
       categoryId: cp.categoryId,
       engagementPreferences: cp.engagementPreferences,
     })),
-    arrangements: record.arrangements.map((a) => ({
-      engagementPreference: a.engagementPreference,
-      expectedSalary: a.expectedSalary,
-      chargePeriod: a.chargePeriod ?? null,
-      availableDays: a.availableDays,
-      shiftPreference: a.shiftPreference,
-      timeWindows: a.windows.map((w) => ({
-        start: toText(w.startMinute),
-        end: toText(w.endMinute),
-      })),
-    })),
+    arrangements,
     areas: record.areas.map((a) => ({
       id: a.id,
       name: a.name,
@@ -55,6 +57,8 @@ function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityRespons
         end: toText(w.endMinute),
       })),
     })),
+    availableDays: primary?.availableDays ?? [],
+    chargePeriod: primary?.chargePeriod ?? null,
   };
 }
 
@@ -300,6 +304,19 @@ export class AvailabilityService implements OnModuleInit {
               tx,
             );
           }
+        }
+      } else if (dto.availableDays !== undefined || dto.chargePeriod !== undefined) {
+        const targets = await this.repository.currentPreferences(workerId, tx);
+        for (const engagementPreference of targets) {
+          await this.repository.upsertArrangement(
+            workerId,
+            {
+              engagementPreference,
+              ...(dto.availableDays !== undefined ? { availableDays: dto.availableDays } : {}),
+              ...(dto.chargePeriod !== undefined ? { chargePeriod: dto.chargePeriod } : {}),
+            },
+            tx,
+          );
         }
       }
       if (dto.areaIds) {

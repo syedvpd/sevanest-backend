@@ -26,7 +26,7 @@ export const DEFAULT_IN_APP_TEMPLATES: ReadonlyArray<{
   {
     event: 'INTERVIEW_TRIAL_SCHEDULED',
     title: 'Interview or trial scheduled',
-    body: 'A {{scheduleType}} is scheduled for {{scheduledAt}}.',
+    body: 'Your {{scheduleType}} is scheduled for {{scheduledAt}}.',
   },
   {
     event: 'BOOKING_CONFIRMED',
@@ -271,7 +271,7 @@ export const DEFAULT_PUSH_TEMPLATES: ReadonlyArray<{
   {
     event: 'INTERVIEW_TRIAL_SCHEDULED',
     title: 'Interview or trial scheduled',
-    body: 'A {{scheduleType}} is scheduled for {{scheduledAt}}.',
+    body: 'Your {{scheduleType}} is scheduled for {{scheduledAt}}.',
   },
   {
     event: 'INTERVIEW_REQUESTED',
