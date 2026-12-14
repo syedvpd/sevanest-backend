@@ -519,7 +519,7 @@ export class AdminBookingView extends BookingDetailView {
 /**
  * Actions the customer may take on a booking RIGHT NOW (stable codes, D-79). The state-machine ones are the POST /bookings/{id}/{action}
  * routes; `pay` = POST /payments, `rate` = POST /ratings, `rebook` = POST /bookings/{id}/rebook, `report-attendance-exception` =
- * POST /attendance/bookings/{id}/exceptions. The server re-checks every one of them when it is used.
+ * POST /attendance/bookings/{id}/exceptions, `replace` = POST /replacements. The server re-checks every one of them when it is used.
  */
 export const CUSTOMER_ALLOWED_ACTIONS = [
   'schedule',
@@ -533,6 +533,7 @@ export const CUSTOMER_ALLOWED_ACTIONS = [
   'rate',
   'rebook',
   'report-attendance-exception',
+  'replace',
 ] as const;
 export type CustomerAllowedAction = (typeof CUSTOMER_ALLOWED_ACTIONS)[number];
 

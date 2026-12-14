@@ -72,8 +72,13 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
         requireRefById: jest.fn(() => Promise.resolve({ id: 'worker-1', userId: 'worker-user-1' })),
         displaySummaries: jest.fn(() => Promise.resolve(new Map())),
         contactsByIds: jest.fn(() => Promise.resolve(new Map())),
+        namesByIds: jest.fn(() => Promise.resolve(new Map([['worker-1', 'Test Worker']]))),
       };
-      const mockSearch = { isEligible: jest.fn(() => Promise.resolve(true)) };
+      const mockSearch = {
+        isEligible: jest.fn(() => Promise.resolve(true)),
+        photoLinks: jest.fn(() => Promise.resolve(new Map())),
+        verifiedIds: jest.fn(() => Promise.resolve(new Set<string>())),
+      };
       const mockAudit = { record: jest.fn(() => Promise.resolve(undefined)) };
       const mockOutbox = { notify: jest.fn(() => Promise.resolve(undefined)) };
       const mockHooks = {
@@ -158,6 +163,17 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
       mockInterviews.findOpen.mockResolvedValueOnce(null as never);
       const withoutOpen = await service.getMine('customer-user-1', 'booking-1');
       expect(withoutOpen.openInterviewId).toBeNull();
+    });
+
+    it('includes replace in allowedActions only for ACTIVE bookings with a worker', async () => {
+      const { service, mockRepo } = makeBookingService();
+      mockRepo.findById.mockResolvedValueOnce({ ...baseBooking, status: 'ACTIVE' as never });
+      const active = await service.getMine('customer-user-1', 'booking-1');
+      expect(active.allowedActions).toContain('replace');
+
+      mockRepo.findById.mockResolvedValueOnce({ ...baseBooking, status: 'CONFIRMED' as never });
+      const confirmed = await service.getMine('customer-user-1', 'booking-1');
+      expect(confirmed.allowedActions).not.toContain('replace');
     });
   });
 

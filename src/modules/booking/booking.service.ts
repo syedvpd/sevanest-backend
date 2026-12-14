@@ -1983,6 +1983,7 @@ export class BookingService {
       case 'rebook':
         return canRebook;
       case 'report-attendance-exception':
+      case 'replace':
         return booking.status === 'ACTIVE' && booking.workerId !== null;
       default:
         return RULES[action].some(

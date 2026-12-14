@@ -245,7 +245,11 @@ describe('Customer history, rating, rebook and worker identity (integration)', (
       expect(await actions(me, b1.id)).toEqual(['rate', 'rebook']);
       expect(await actions(me, b3.id)).toEqual([]);
       expect(await actions(me, b4.id)).toEqual([]);
-      expect(await actions(me, b5.id)).toEqual(['complete', 'report-attendance-exception']);
+      expect(await actions(me, b5.id)).toEqual([
+        'complete',
+        'replace',
+        'report-attendance-exception',
+      ]);
       expect(await actions(me, matched.id)).toEqual(expect.arrayContaining(['cancel', 'schedule']));
       const confirmedLike = await makeBooking(api, admin, me, area.id, 'PENDING_PAYMENT');
       expect(await actions(me, confirmedLike.id)).toEqual(
