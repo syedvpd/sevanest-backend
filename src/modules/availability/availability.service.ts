@@ -57,8 +57,10 @@ function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityRespons
         end: toText(w.endMinute),
       })),
     })),
-    availableDays: primary?.availableDays ?? [],
-    chargePeriod: primary?.chargePeriod ?? null,
+    ...(primary && primary.availableDays.length > 0
+      ? { availableDays: primary.availableDays }
+      : {}),
+    ...(primary && primary.chargePeriod !== null ? { chargePeriod: primary.chargePeriod } : {}),
   };
 }
 

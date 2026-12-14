@@ -41,13 +41,10 @@ describe('CreateAddressDto validation', () => {
     expect(() => assertCoordinatePair(dto.latitude, dto.longitude)).not.toThrow();
   });
 
-  it('rounds latitude and longitude with more than 6 decimal places to 6 decimals', async () => {
-    const dto = (await pipe.transform(
-      { ...baseBody, latitude: 15.828125789, longitude: 78.037279123 },
-      createMeta,
-    )) as CreateAddressDto;
-    expect(dto.latitude).toBe(15.828126);
-    expect(dto.longitude).toBe(78.037279);
+  it('rejects latitude and longitude with more than 6 decimal places', async () => {
+    await expect(
+      pipe.transform({ ...baseBody, latitude: 15.828125789, longitude: 78.037279123 }, createMeta),
+    ).rejects.toBeInstanceOf(DomainException);
   });
 
   it('accepts both latitude and longitude set to null', async () => {
@@ -69,12 +66,9 @@ describe('CreateAddressDto validation', () => {
     ).rejects.toBeInstanceOf(DomainException);
   });
 
-  it('rounds >6 decimal coordinates on UpdateAddressDto as well', async () => {
-    const dto = (await pipe.transform(
-      { latitude: 15.828125789, longitude: 78.037279123 },
-      updateMeta,
-    )) as UpdateAddressDto;
-    expect(dto.latitude).toBe(15.828126);
-    expect(dto.longitude).toBe(78.037279);
+  it('rejects >6 decimal coordinates on UpdateAddressDto as well', async () => {
+    await expect(
+      pipe.transform({ latitude: 15.828125789, longitude: 78.037279123 }, updateMeta),
+    ).rejects.toBeInstanceOf(DomainException);
   });
 });

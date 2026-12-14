@@ -527,7 +527,9 @@ describe('Workforce journey and contract (integration)', () => {
       expect(props('UpdateAvailabilityDto')).toEqual([
         'areaIds',
         'arrangements',
+        'availableDays',
         'categoryPreferences',
+        'chargePeriod',
         'engagementPreference',
         'engagementPreferences',
         'roleAvailabilities',
