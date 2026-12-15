@@ -513,8 +513,11 @@ export class WorkersRepository {
     }
     let verifiedIds: string[] | undefined;
     if (filter.verified !== undefined) {
+      const cond = filter.verified
+        ? verifiedWorkerCondition('wp.id')
+        : Prisma.sql`NOT ${verifiedWorkerCondition('wp.id')}`;
       const rows = await this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-        SELECT wp.id FROM worker_profiles wp WHERE ${verifiedWorkerCondition('wp.id')}`);
+        SELECT wp.id FROM worker_profiles wp WHERE ${cond}`);
       verifiedIds = rows.map((r) => r.id);
     }
     let applicationStatusIds: string[] | undefined;
@@ -536,7 +539,7 @@ export class WorkersRepository {
     const andClauses: Prisma.WorkerProfileWhereInput[] = [];
     if (ratedIds) andClauses.push({ id: { in: ratedIds } });
     if (verifiedIds) {
-      andClauses.push({ id: filter.verified ? { in: verifiedIds } : { notIn: verifiedIds } });
+      andClauses.push({ id: { in: verifiedIds } });
     }
     if (applicationStatusIds) andClauses.push({ id: { in: applicationStatusIds } });
     if (filter.recheckDue !== undefined) {

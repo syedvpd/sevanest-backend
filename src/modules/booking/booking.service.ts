@@ -545,8 +545,13 @@ export class BookingService {
       query.limit,
     );
     const views = await this.views(items);
-    const [openInterviews, customerContacts] = await Promise.all([
-      Promise.all(items.map((b) => this.interviews.findOpen(b.id))),
+    const ids = items.map((b) => b.id);
+    const [openByBooking, customerContacts] = await Promise.all([
+      typeof this.interviews?.findOpenByBookingIds === 'function'
+        ? this.interviews.findOpenByBookingIds(ids)
+        : Promise.all(ids.map((id) => this.interviews.findOpen(id))).then(
+            (rows) => new Map(rows.flatMap((r, idx) => (r ? [[ids[idx], r] as const] : []))),
+          ),
       typeof this.customers.contactsByUserIds === 'function'
         ? this.customers.contactsByUserIds([...new Set(items.map((b) => b.customerUserId))])
         : Promise.resolve(new Map<string, { name: string; phone: string | null }>()),
@@ -555,7 +560,7 @@ export class BookingService {
       data: views.map((view, i) =>
         this.workerView(
           view,
-          openInterviews[i]?.id ?? null,
+          openByBooking.get(items[i].id)?.id ?? null,
           WORKER_VISIBLE_STATUSES.includes(view.status)
             ? customerContacts.get(items[i].customerUserId)
             : null,
@@ -736,8 +741,13 @@ export class BookingService {
       query.limit,
     );
     const views = await this.views(items);
-    const [openInterviews, customerContacts] = await Promise.all([
-      Promise.all(items.map((b) => this.interviews.findOpen(b.id))),
+    const ids = items.map((b) => b.id);
+    const [openByBooking, customerContacts] = await Promise.all([
+      typeof this.interviews?.findOpenByBookingIds === 'function'
+        ? this.interviews.findOpenByBookingIds(ids)
+        : Promise.all(ids.map((id) => this.interviews.findOpen(id))).then(
+            (rows) => new Map(rows.flatMap((r, idx) => (r ? [[ids[idx], r] as const] : []))),
+          ),
       typeof this.customers.contactsByUserIds === 'function'
         ? this.customers.contactsByUserIds([...new Set(items.map((b) => b.customerUserId))])
         : Promise.resolve(new Map<string, { name: string; phone: string | null }>()),
@@ -746,7 +756,7 @@ export class BookingService {
       data: views.map((view, i) =>
         this.workerView(
           view,
-          openInterviews[i]?.id ?? null,
+          openByBooking.get(items[i].id)?.id ?? null,
           WORKER_VISIBLE_STATUSES.includes(view.status)
             ? customerContacts.get(items[i].customerUserId)
             : null,
@@ -1955,15 +1965,21 @@ export class BookingService {
           .map((b) => b.workerId!),
       ),
     ];
-    const [rated, displays, rebookable, openInterviews, paidPayments] = await Promise.all([
-      this.hooks.ratedBookingIds(bookings.map((b) => b.id)),
+    const bookingIds = bookings.map((b) => b.id);
+    const [rated, displays, rebookable, openByBooking, paidPayments] = await Promise.all([
+      this.hooks.ratedBookingIds(bookingIds),
       this.workerDisplays(shown),
       this.rebookable(bookings),
-      typeof this.interviews?.findOpen === 'function'
-        ? Promise.all(bookings.map((b) => this.interviews.findOpen(b.id)))
-        : Promise.resolve(bookings.map(() => null)),
+      typeof this.interviews?.findOpenByBookingIds === 'function'
+        ? this.interviews.findOpenByBookingIds(bookingIds)
+        : typeof this.interviews?.findOpen === 'function'
+          ? Promise.all(bookingIds.map((id) => this.interviews.findOpen(id))).then(
+              (rows) =>
+                new Map(rows.flatMap((r, idx) => (r ? [[bookingIds[idx], r] as const] : []))),
+            )
+          : Promise.resolve(new Map<string, { id: string }>()),
       typeof this.hooks.paidPaymentIds === 'function'
-        ? this.hooks.paidPaymentIds(bookings.map((b) => b.id))
+        ? this.hooks.paidPaymentIds(bookingIds)
         : Promise.resolve(new Map<string, string>()),
     ]);
     return bookings.map((b, i) => {
@@ -1982,7 +1998,7 @@ export class BookingService {
             : null,
         allowedActions: actions,
         rating: { rated: rated.has(b.id), eligible: rating.eligible, code: rating.code },
-        openInterviewId: openInterviews[i]?.id ?? null,
+        openInterviewId: openByBooking.get(b.id)?.id ?? null,
         paymentId: paidPayments.get(b.id) ?? null,
       };
     });

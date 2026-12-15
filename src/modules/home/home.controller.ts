@@ -155,9 +155,10 @@ export class HomeController {
     private readonly areas: ServiceAreasService,
   ) {}
 
-  private async todayAttendance(userId: string): Promise<TodayAttendanceView | null> {
-    const running = await this.bookings.runningServiceForCustomer(userId);
-    if (!running) return null;
+  private async todayAttendanceFor(
+    running: CustomerBookingView | null,
+  ): Promise<TodayAttendanceView | null> {
+    if (!running || running.status !== 'ACTIVE') return null;
     const today = await this.attendance.todayOf(running.id);
     const status = !today
       ? 'NOT_ARRIVED'
@@ -197,7 +198,7 @@ export class HomeController {
     @CurrentUser() user: AuthenticatedUser,
     @Res({ passthrough: true }) res: Response,
   ): Promise<HomeView> {
-    const [active, interview, unread, shortlist, todayAttendance, topRated] = await Promise.all([
+    const [active, interview, unread, shortlist, topRated] = await Promise.all([
       this.bookings.activeForCustomer(user.userId),
       this.interviews.upcomingForCustomer(user.userId),
       this.notifications.unreadCount(user.userId),
@@ -205,15 +206,18 @@ export class HomeController {
         user.userId,
         Object.assign(new ShortlistQuery(), { page: 1, limit: PREVIEW_SIZE }),
       ),
-      this.todayAttendance(user.userId),
       this.topRated(user.userId),
+    ]);
+    const [todayAttendance, interviewWorker] = await Promise.all([
+      this.todayAttendanceFor(active.booking),
+      interview
+        ? this.bookings.workerDisplayForBooking(interview.bookingId)
+        : Promise.resolve(null),
     ]);
     const view: HomeView = {
       activeBooking: active.booking,
       activeBookingsTotal: active.total,
-      upcomingInterview: interview
-        ? { ...interview, worker: await this.bookings.workerDisplayForBooking(interview.bookingId) }
-        : null,
+      upcomingInterview: interview ? { ...interview, worker: interviewWorker } : null,
       todayAttendance,
       topRated,
       unreadNotifications: unread.unread,

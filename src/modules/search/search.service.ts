@@ -236,17 +236,43 @@ export class SearchService {
     baseStarts.sort((a, b) => a - b);
 
     const baseDate = new Date(`${today}T00:00:00.000Z`);
-    const days = await Promise.all(
-      Array.from({ length: SLOT_HORIZON_DAYS }, async (_, offset) => {
-        const d = new Date(baseDate);
-        d.setUTCDate(d.getUTCDate() + offset);
-        const date = d.toISOString().slice(0, 10);
-        const starts = offset === 0 ? baseStarts.filter((m) => m >= todayEarliest) : baseStarts;
-        const taken = await this.repository.takenStarts(workerId, date, starts, slotMinutes);
-        const availableCount = starts.filter((m) => !taken.has(m)).length;
-        return { date, availableCount, hasSlots: availableCount > 0 };
-      }),
-    );
+    const dates: string[] = [];
+    const startsByDate = new Map<string, number[]>();
+    for (let offset = 0; offset < SLOT_HORIZON_DAYS; offset++) {
+      const d = new Date(baseDate);
+      d.setUTCDate(d.getUTCDate() + offset);
+      const date = d.toISOString().slice(0, 10);
+      dates.push(date);
+      startsByDate.set(
+        date,
+        offset === 0 ? baseStarts.filter((m) => m >= todayEarliest) : baseStarts,
+      );
+    }
+    const takenByDate =
+      typeof this.repository.takenStartsForDates === 'function'
+        ? await this.repository.takenStartsForDates(workerId, dates, startsByDate, slotMinutes)
+        : new Map(
+            await Promise.all(
+              dates.map(
+                async (date) =>
+                  [
+                    date,
+                    await this.repository.takenStarts(
+                      workerId,
+                      date,
+                      startsByDate.get(date) ?? [],
+                      slotMinutes,
+                    ),
+                  ] as const,
+              ),
+            ),
+          );
+    const days = dates.map((date) => {
+      const starts = startsByDate.get(date) ?? [];
+      const taken = takenByDate.get(date) ?? new Set<number>();
+      const availableCount = starts.filter((m) => !taken.has(m)).length;
+      return { date, availableCount, hasSlots: availableCount > 0 };
+    });
 
     return { horizonDays: SLOT_HORIZON_DAYS, slotMinutes, days };
   }

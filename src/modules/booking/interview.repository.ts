@@ -66,6 +66,22 @@ export class InterviewRepository {
     });
   }
 
+  async findOpenByBookingIds(
+    bookingIds: string[],
+    db: Db = this.prisma,
+  ): Promise<Map<string, InterviewRecord>> {
+    if (bookingIds.length === 0) return new Map();
+    const rows = await db.interviewTrial.findMany({
+      where: { bookingId: { in: bookingIds }, status: { in: OPEN_STATUSES } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    const out = new Map<string, InterviewRecord>();
+    for (const row of rows) {
+      if (!out.has(row.bookingId)) out.set(row.bookingId, row);
+    }
+    return out;
+  }
+
   async hasConfirmedSlotConflict(
     workerId: string,
     preferredAt: Date,

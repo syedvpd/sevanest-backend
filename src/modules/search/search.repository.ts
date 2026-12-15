@@ -123,6 +123,71 @@ export class SearchRepository {
     return taken;
   }
 
+  /** Batch version of `takenStarts` across multiple dates (2 statements total instead of 2 * N days). */
+  async takenStartsForDates(
+    workerId: string,
+    dates: string[],
+    startsByDate: Map<string, number[]>,
+    lengthMinutes: number,
+  ): Promise<Map<string, Set<number>>> {
+    const out = new Map<string, Set<number>>();
+    for (const date of dates) out.set(date, new Set());
+    const allStarts = [...new Set([...startsByDate.values()].flat())];
+    if (dates.length === 0 || allStarts.length === 0) return out;
+
+    const fromDate = dates[0];
+    const toDate = dates[dates.length - 1];
+    const [busyRows, interviews] = await Promise.all([
+      this.prisma.$queryRaw<Array<{ date: string; start: number; busy: boolean }>>(Prisma.sql`
+        SELECT d.dt AS date, s.m AS start, ${workerBusyCondition(Prisma.sql`${workerId}::uuid`, {
+          startDate: Prisma.sql`d.dt`,
+          engagement: 'HOURLY',
+          fromMinute: Prisma.sql`s.m`,
+          toMinute: Prisma.sql`s.m + ${lengthMinutes}::int`,
+          bufferMinutes: this.config.travelBufferMinutes,
+        })} AS busy
+        FROM unnest(${dates}::text[]) AS d(dt)
+        CROSS JOIN unnest(${allStarts}::int[]) AS s(m)`),
+      this.prisma.$queryRaw<Array<{ date: string; minute: number }>>(Prisma.sql`
+        SELECT (it.scheduled_at AT TIME ZONE 'Asia/Kolkata')::date::text AS date,
+               (extract(hour FROM it.scheduled_at AT TIME ZONE 'Asia/Kolkata') * 60
+                + extract(minute FROM it.scheduled_at AT TIME ZONE 'Asia/Kolkata'))::int AS minute
+        FROM interview_trials it JOIN bookings b ON b.id = it.booking_id
+        WHERE b.worker_id = ${workerId}::uuid AND it.status = 'CONFIRMED'
+          AND (it.scheduled_at AT TIME ZONE 'Asia/Kolkata')::date >= ${fromDate}::date
+          AND (it.scheduled_at AT TIME ZONE 'Asia/Kolkata')::date <= ${toDate}::date`),
+    ]);
+
+    const busyByDate = new Map<string, Set<number>>();
+    for (const r of busyRows) {
+      if (r.busy === true) {
+        const set = busyByDate.get(r.date) ?? new Set<number>();
+        set.add(Number(r.start));
+        busyByDate.set(r.date, set);
+      }
+    }
+    const interviewsByDate = new Map<string, number[]>();
+    for (const r of interviews) {
+      const arr = interviewsByDate.get(r.date) ?? [];
+      arr.push(Number(r.minute));
+      interviewsByDate.set(r.date, arr);
+    }
+
+    for (const date of dates) {
+      const starts = startsByDate.get(date) ?? [];
+      const busy = busyByDate.get(date);
+      const dayInterviews = interviewsByDate.get(date) ?? [];
+      const taken = out.get(date)!;
+      for (const from of starts) {
+        const clash = dayInterviews.some(
+          (minute) => minute < from + lengthMinutes && from < minute + lengthMinutes,
+        );
+        if (busy?.has(from) || clash) taken.add(from);
+      }
+    }
+    return out;
+  }
+
   /** True when the customer has blocked, or been blocked by, anyone (such a customer's search cannot share cached pages). */
   async hasBlocks(userId: string): Promise<boolean> {
     const rows = await this.prisma.$queryRaw<Array<{ one: number }>>(Prisma.sql`

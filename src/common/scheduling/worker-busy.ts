@@ -12,8 +12,8 @@ export const HOLDING_STATUSES = [
 export const SINGLE_DAY_ENGAGEMENTS = ['ONE_TIME', 'HOURLY', 'DAILY', 'SHIFT'] as const;
 
 export interface BusyRequest {
-  /** YYYY-MM-DD, India calendar. */
-  startDate: string;
+  /** YYYY-MM-DD, India calendar, or an SQL expression (e.g. a column of an unnest). */
+  startDate: string | Prisma.Sql;
   /** Undefined is treated as a single day (the least aggressive reading; the booking itself is checked with its real engagement). */
   engagement?: string;
   /** A literal minute, or an SQL expression (e.g. a column of an unnest) to test many windows in one statement. */
