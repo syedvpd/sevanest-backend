@@ -258,6 +258,12 @@ export class PaymentView {
     description: 'Refund status where applicable (FR-PAY-004).',
   })
   refundStatus!: 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | null;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Refund amount in paise when refundStatus is REFUND_PENDING or REFUNDED.',
+  })
+  refundAmountMinor?: number | null;
   @ApiProperty({ nullable: true, type: Date }) refundedAt!: Date | null;
   @ApiProperty() createdAt!: Date;
   @ApiProperty({
@@ -295,6 +301,13 @@ export class PaymentView {
     description: 'Gateway message of a FAILED payment, suitable for display. Null otherwise.',
   })
   failureReason!: string | null;
+  @ApiPropertyOptional({
+    type: () => CheckoutView,
+    nullable: true,
+    description:
+      'Present on GET /payments/{id} while the payment is still open (CREATED or PENDING).',
+  })
+  checkout?: CheckoutView | null;
 }
 
 export class CheckoutView {
@@ -319,7 +332,7 @@ export class CreatePaymentResponse extends PaymentView {
     description:
       'What the gateway SDK needs to open the checkout. Null while the gateway order cannot be created yet.',
   })
-  checkout!: CheckoutView | null;
+  declare checkout: CheckoutView | null;
 }
 
 export class ReceiptView {
@@ -340,6 +353,12 @@ export class ReceiptView {
     enum: ['REFUND_PENDING', 'REFUNDED', 'REFUND_FAILED'],
   })
   refundStatus!: 'REFUND_PENDING' | 'REFUNDED' | 'REFUND_FAILED' | null;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Refund amount in paise when refundStatus is REFUND_PENDING or REFUNDED.',
+  })
+  refundAmountMinor?: number | null;
   @ApiProperty({ nullable: true, type: Date }) refundedAt!: Date | null;
 }
 

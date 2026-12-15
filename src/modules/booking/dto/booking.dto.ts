@@ -609,6 +609,12 @@ export class CustomerBookingView extends BookingView {
     description: 'ID of an open interview or trial session, if any.',
   })
   openInterviewId?: string | null;
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'ID of the latest succeeded or refunded payment for this booking, if any.',
+  })
+  paymentId?: string | null;
 }
 
 export class CustomerBookingDetailView extends CustomerBookingView {

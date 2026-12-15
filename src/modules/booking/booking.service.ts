@@ -1940,13 +1940,16 @@ export class BookingService {
           .map((b) => b.workerId!),
       ),
     ];
-    const [rated, displays, rebookable, openInterviews] = await Promise.all([
+    const [rated, displays, rebookable, openInterviews, paidPayments] = await Promise.all([
       this.hooks.ratedBookingIds(bookings.map((b) => b.id)),
       this.workerDisplays(shown),
       this.rebookable(bookings),
       typeof this.interviews?.findOpen === 'function'
         ? Promise.all(bookings.map((b) => this.interviews.findOpen(b.id)))
         : Promise.resolve(bookings.map(() => null)),
+      typeof this.hooks.paidPaymentIds === 'function'
+        ? this.hooks.paidPaymentIds(bookings.map((b) => b.id))
+        : Promise.resolve(new Map<string, string>()),
     ]);
     return bookings.map((b, i) => {
       const rating = evaluateRatingEligibility(b, {
@@ -1965,6 +1968,7 @@ export class BookingService {
         allowedActions: actions,
         rating: { rated: rated.has(b.id), eligible: rating.eligible, code: rating.code },
         openInterviewId: openInterviews[i]?.id ?? null,
+        paymentId: paidPayments.get(b.id) ?? null,
       };
     });
   }

@@ -83,6 +83,7 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
       const mockOutbox = { notify: jest.fn(() => Promise.resolve(undefined)) };
       const mockHooks = {
         ratedBookingIds: jest.fn(() => Promise.resolve(new Set<string>())),
+        paidPaymentIds: jest.fn(() => Promise.resolve(new Map([['booking-1', 'payment-1']]))),
       };
       const mockCustomers = {
         findActiveAddressForBooking: jest.fn(() => Promise.resolve(null)),
@@ -174,6 +175,7 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
       mockRepo.findById.mockResolvedValueOnce({ ...baseBooking, status: 'CONFIRMED' as never });
       const confirmed = await service.getMine('customer-user-1', 'booking-1');
       expect(confirmed.allowedActions).not.toContain('replace');
+      expect(confirmed.paymentId).toBe('payment-1');
     });
   });
 

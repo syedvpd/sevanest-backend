@@ -25,6 +25,7 @@ export class BookingLifecycleHooks {
   }
 
   private ratedLookup: ((bookingIds: string[]) => Promise<Set<string>>) | null = null;
+  private paidPaymentLookup: ((bookingIds: string[]) => Promise<Map<string, string>>) | null = null;
 
   /** Ratings tells Booking which of these bookings already carry a rating (for the `rate` action), so Booking never reads `ratings`. */
   registerRatedLookup(lookup: (bookingIds: string[]) => Promise<Set<string>>): void {
@@ -33,6 +34,15 @@ export class BookingLifecycleHooks {
 
   async ratedBookingIds(bookingIds: string[]): Promise<Set<string>> {
     return this.ratedLookup ? this.ratedLookup(bookingIds) : new Set();
+  }
+
+  /** Payment tells Booking the latest paid/refunded payment id for these bookings so the receipt opens directly. */
+  registerPaidPaymentLookup(lookup: (bookingIds: string[]) => Promise<Map<string, string>>): void {
+    this.paidPaymentLookup = lookup;
+  }
+
+  async paidPaymentIds(bookingIds: string[]): Promise<Map<string, string>> {
+    return this.paidPaymentLookup ? this.paidPaymentLookup(bookingIds) : new Map();
   }
 
   async cancelled(

@@ -273,6 +273,24 @@ export class PaymentRepository {
   }
 
   /** The payment of a booking that still holds or will hold money (the partial unique index allows at most one). */
+  async findPaidPaymentIdsByBookings(bookingIds: string[]): Promise<Map<string, string>> {
+    if (bookingIds.length === 0) return new Map();
+    const rows = await this.prisma.payment.findMany({
+      where: {
+        bookingId: { in: bookingIds },
+        feeCode: BOOKING_FEE_CODE,
+        status: { in: ['SUCCEEDED', 'REFUND_PENDING', 'REFUNDED'] },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, bookingId: true },
+    });
+    const out = new Map<string, string>();
+    for (const r of rows) {
+      if (!out.has(r.bookingId)) out.set(r.bookingId, r.id);
+    }
+    return out;
+  }
+
   async findOpenForBooking(
     bookingId: string,
     db: Db = this.prisma,

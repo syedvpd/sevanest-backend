@@ -1,7 +1,7 @@
 import { csvCell } from '../../common/csv/csv';
 import { buildTextPdf, type PdfLine } from '../../common/pdf/simple-pdf';
 import { randomBytes } from 'node:crypto';
-import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { DomainException } from '../../common/errors/domain.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -23,6 +23,7 @@ import {
 } from '../../integrations/payments/payment-provider.interface';
 import { ProviderError } from '../../integrations/provider-error';
 import { AlertsService } from '../alerts/alerts.service';
+import { BookingLifecycleHooks } from '../booking/booking-hooks';
 import { BookingService } from '../booking/booking.service';
 import { PermissionCode } from '../users/rbac.constants';
 import { UsersService } from '../users/users.service';
@@ -118,7 +119,7 @@ const FINAL_FOR_RECOVERY = new Set(['SUCCEEDED', 'REFUNDED', 'REFUND_FAILED']);
  * becomes a durable PaymentException plus an alert to staff - never a silent success and never an invented refund.
  */
 @Injectable()
-export class PaymentService {
+export class PaymentService implements OnModuleInit {
   private readonly logger = new Logger(PaymentService.name);
 
   constructor(
@@ -129,7 +130,14 @@ export class PaymentService {
     private readonly alerts: AlertsService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
     private readonly users?: UsersService,
+    @Optional() private readonly bookingHooks?: BookingLifecycleHooks,
   ) {}
+
+  onModuleInit(): void {
+    this.bookingHooks?.registerPaidPaymentLookup((ids) =>
+      this.repository.findPaidPaymentIdsByBookings(ids),
+    );
+  }
 
   // --- fees (admin) ------------------------------------------------------------------------------------------
 
@@ -644,6 +652,7 @@ export class PaymentService {
       gatewayReference: payment.providerPaymentId,
       status: payment.status,
       refundStatus: view.refundStatus,
+      refundAmountMinor: view.refundAmountMinor,
       refundedAt: payment.refundedAt,
     };
   }
@@ -697,7 +706,12 @@ export class PaymentService {
   async getMine(customerUserId: string, paymentId: string): Promise<PaymentView> {
     const payment = await this.repository.findById(paymentId);
     if (!payment || payment.customerUserId !== customerUserId) throw this.notFound();
-    return this.view(payment);
+    return {
+      ...this.view(payment),
+      checkout: ['CREATED', 'PENDING'].includes(payment.status)
+        ? this.checkout(payment.checkoutPayload)
+        : null,
+    };
   }
 
   // --- gateway webhook ---------------------------------------------------------------------------------------
@@ -1981,6 +1995,9 @@ export class PaymentService {
       receiptNumber: payment.receiptNumber,
       paidAt: payment.paidAt,
       refundStatus: refund,
+      refundAmountMinor: ['REFUND_PENDING', 'REFUNDED'].includes(payment.status)
+        ? payment.amountMinor
+        : null,
       refundedAt: payment.refundedAt,
       createdAt: payment.createdAt,
       paymentMethod: payment.paymentMethod,
