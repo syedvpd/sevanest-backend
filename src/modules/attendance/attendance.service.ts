@@ -12,6 +12,8 @@ import { UsersService } from '../users/users.service';
 import {
   ActorKindValue,
   AdminAttendanceView,
+  AdminGlobalAttendanceQuery,
+  AdminGlobalAttendanceView,
   AdminRecordAttendanceDto,
   AttendanceListQuery,
   AttendanceStatusValue,
@@ -325,6 +327,34 @@ export class AttendanceService {
       throw this.bookingNotFound();
     });
     return this.summary(booking, month, false);
+  }
+
+  async adminListGlobal(
+    query: AdminGlobalAttendanceQuery,
+  ): Promise<Page<AdminGlobalAttendanceView>> {
+    this.assertRange(query);
+    const { items, total } = await this.repository.listGlobal(
+      {
+        from: query.from,
+        to: query.to,
+        workerId: query.workerId,
+        bookingId: query.bookingId,
+        status: query.status,
+      },
+      skipFor(query),
+      query.limit,
+    );
+    return {
+      data: items.map((i) => ({
+        ...this.view(i),
+        workerId: i.workerId,
+        workerName: i.workerName,
+        recordedByUserId: i.recordedByUserId,
+        bookingStatus: i.bookingStatus,
+        categoryName: i.categoryName,
+      })),
+      meta: { page: query.page, limit: query.limit, total },
+    };
   }
 
   async adminList(

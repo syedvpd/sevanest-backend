@@ -87,3 +87,41 @@ export function verifiedWorkerCondition(workerIdColumn: string): Prisma.Sql {
     )
   )`;
 }
+
+/**
+ * SQL predicate equivalent to `deriveApplicationStatus`, evaluated server-side so `GET /admin/workers?applicationStatus=...`
+ * avoids loading and scanning the entire worker_profiles table into JavaScript memory.
+ */
+export function applicationStatusCondition(tableAlias: string, status: string): Prisma.Sql {
+  if (!/^[a-z][a-z_]*$/.test(tableAlias)) {
+    throw new Error('applicationStatusCondition expects a table alias');
+  }
+  const wp = Prisma.raw(tableAlias);
+  const wpId = `${tableAlias}.id`;
+  const terminal = Prisma.join(
+    [...TERMINAL_REJECTION_CODES].map((code) => Prisma.sql`${code}::"VerificationRejectionCode"`),
+  );
+  const started = Prisma.sql`EXISTS (SELECT 1 FROM worker_verification_checks vc WHERE vc.worker_id = ${Prisma.raw(wpId)} AND vc.status <> 'NOT_SUBMITTED')`;
+  const anyRejected = Prisma.sql`EXISTS (SELECT 1 FROM worker_verification_checks vc WHERE vc.worker_id = ${Prisma.raw(wpId)} AND vc.status = 'REJECTED')`;
+  const disqualified = Prisma.sql`EXISTS (SELECT 1 FROM worker_verification_checks vc WHERE vc.worker_id = ${Prisma.raw(wpId)} AND vc.status = 'REJECTED' AND vc.rejection_code IN (${terminal}))`;
+  const verifiedAndSignedOff = Prisma.sql`(${verifiedWorkerCondition(wpId)} AND ${wp}.verification_signed_off_at IS NOT NULL)`;
+
+  switch (status) {
+    case 'DRAFT':
+      return Prisma.sql`${wp}.onboarding_status <> 'SUBMITTED'`;
+    case 'REJECTED':
+      return Prisma.sql`(${wp}.onboarding_status = 'SUBMITTED' AND (${wp}.application_rejected_at IS NOT NULL OR ${disqualified}))`;
+    case 'ACTIVE':
+      return Prisma.sql`(${wp}.onboarding_status = 'SUBMITTED' AND ${wp}.application_rejected_at IS NULL AND NOT ${disqualified} AND ${verifiedAndSignedOff} AND ${wp}.activated_at IS NOT NULL)`;
+    case 'VERIFIED':
+      return Prisma.sql`(${wp}.onboarding_status = 'SUBMITTED' AND ${wp}.application_rejected_at IS NULL AND NOT ${disqualified} AND ${verifiedAndSignedOff} AND ${wp}.activated_at IS NULL)`;
+    case 'ACTION_REQUIRED':
+      return Prisma.sql`(${wp}.onboarding_status = 'SUBMITTED' AND ${wp}.application_rejected_at IS NULL AND NOT ${disqualified} AND NOT ${verifiedAndSignedOff} AND ${anyRejected})`;
+    case 'UNDER_REVIEW':
+      return Prisma.sql`(${wp}.onboarding_status = 'SUBMITTED' AND ${wp}.application_rejected_at IS NULL AND NOT ${disqualified} AND NOT ${verifiedAndSignedOff} AND NOT ${anyRejected} AND ${started})`;
+    case 'SUBMITTED':
+      return Prisma.sql`(${wp}.onboarding_status = 'SUBMITTED' AND ${wp}.application_rejected_at IS NULL AND NOT ${disqualified} AND NOT ${verifiedAndSignedOff} AND NOT ${anyRejected} AND NOT ${started})`;
+    default:
+      return Prisma.sql`FALSE`;
+  }
+}

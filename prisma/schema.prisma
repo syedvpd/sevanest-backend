@@ -167,6 +167,7 @@ model Session {
   deviceToken DeviceToken?
 
   @@index([userId])
+  @@index([userId, deviceId, revokedAt])
   @@index([expiresAt])
   @@index([previousRefreshTokenHash])
   @@map("sessions")
@@ -275,6 +276,7 @@ model CustomerAddress {
   bookings Booking[]
 
   @@index([customerId, isActive])
+  @@index([customerId, isActive, isDefault, updatedAt(sort: Desc)])
   @@map("customer_addresses")
 }
 
@@ -464,6 +466,7 @@ model WorkerProfile {
   wallet               WorkerWallet?
 
   @@index([onboardingStatus, createdAt])
+  @@index([onboardingStatus, activatedAt, verificationSignedOffAt])
   @@map("worker_profiles")
 }
 
@@ -691,6 +694,7 @@ model WorkerVerificationCheck {
   @@unique([workerId, checkType])
   @@index([status, submittedAt])
   @@index([reviewerUserId, status])
+  @@index([workerId, checkType, status, recheckAt])
   @@map("worker_verification_checks")
 }
 
@@ -1170,6 +1174,7 @@ model AttendanceRecord {
 
   @@unique([bookingId, date])
   @@index([workerId, date])
+  @@index([date(sort: Desc), id(sort: Desc)])
   @@map("attendance_records")
 }
 

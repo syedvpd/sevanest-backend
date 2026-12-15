@@ -41,6 +41,7 @@ function toAdminArea(
     ...toPublicArea(area),
     isEnabled: area.isEnabled,
     verifiedActiveWorkerCount,
+    activeWorkersCount: verifiedActiveWorkerCount,
     centerLatitude: area.centerLatitude,
     centerLongitude: area.centerLongitude,
     radiusMeters: area.radiusMeters,

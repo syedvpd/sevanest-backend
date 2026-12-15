@@ -3,8 +3,8 @@ import { indiaToday } from '../../common/time/india';
 import { Prisma, type WorkerOnboardingStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import type { ApplicationStatus } from '../verification/dto/verification.dto';
-import { deriveApplicationStatus } from '../verification/verification-policy';
 import {
+  applicationStatusCondition,
   verificationFactColumns,
   verifiedWorkerCondition,
 } from '../verification/verification-eligibility';
@@ -519,41 +519,11 @@ export class WorkersRepository {
     }
     let applicationStatusIds: string[] | undefined;
     if (filter.applicationStatus !== undefined) {
-      const rows = await this.prisma.$queryRaw<
-        Array<{
-          id: string;
-          onboardingStatus: string;
-          applicationRejectedAt: Date | null;
-          signedOffAt: Date | null;
-          activatedAt: Date | null;
-          verified: boolean;
-          started: boolean;
-          rejected: boolean;
-          disqualified: boolean;
-        }>
-      >(Prisma.sql`
-        SELECT wp.id,
-               wp.onboarding_status AS "onboardingStatus",
-               wp.application_rejected_at AS "applicationRejectedAt",
-               wp.verification_signed_off_at AS "signedOffAt",
-               wp.activated_at AS "activatedAt",
-               ${verificationFactColumns('wp.id')}
-        FROM worker_profiles wp`);
-      applicationStatusIds = rows
-        .filter(
-          (r) =>
-            deriveApplicationStatus({
-              applicationRejected: r.applicationRejectedAt !== null,
-              submitted: r.onboardingStatus === 'SUBMITTED',
-              disqualified: r.disqualified,
-              anyRejected: r.rejected,
-              anyStarted: r.started,
-              fullyVerified: r.verified,
-              signedOffAt: r.signedOffAt,
-              activatedAt: r.activatedAt,
-            }) === filter.applicationStatus,
-        )
-        .map((r) => r.id);
+      const rows = await this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT wp.id
+        FROM worker_profiles wp
+        WHERE ${applicationStatusCondition('wp', filter.applicationStatus)}`);
+      applicationStatusIds = rows.map((r) => r.id);
     }
     let searchIds: string[] | undefined;
     if (filter.search) {

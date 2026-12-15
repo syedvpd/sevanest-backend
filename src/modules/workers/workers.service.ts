@@ -693,6 +693,9 @@ export class WorkersService {
           categories: worker.categoryIds
             .map((id) => categories.get(id))
             .filter((c): c is WorkerCategoryRef => c !== undefined),
+          experienceMonths: worker.experienceMonths,
+          experienceYears:
+            worker.experienceMonths === null ? null : Math.floor(worker.experienceMonths / 12),
           createdAt: worker.createdAt,
         };
       }),

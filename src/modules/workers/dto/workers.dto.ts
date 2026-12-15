@@ -621,6 +621,14 @@ export class AdminWorkerSummary {
   matchingEligible!: boolean;
   @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) accountStatus!: string;
   @ApiProperty({ type: [WorkerCategoryRef] }) categories!: WorkerCategoryRef[];
+  @ApiProperty({ nullable: true, type: Number, description: 'Total experience in months.' })
+  experienceMonths!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Total experience in completed years (derived from experienceMonths).',
+  })
+  experienceYears!: number | null;
   @ApiProperty() createdAt!: Date;
 }
 

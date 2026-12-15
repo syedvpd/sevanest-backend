@@ -16,7 +16,12 @@ import { AppConfigService } from '../../config/app-config.service';
 import type { CustomerVerificationStatus } from '../../generated/prisma/client';
 import { UsersService } from '../users/users.service';
 import type { Actor, UserRecord } from '../users/users.types';
-import { CustomersRepository, NoteRecord, ProfileRecord } from './customers.repository';
+import {
+  AddressRecord,
+  CustomersRepository,
+  NoteRecord,
+  ProfileRecord,
+} from './customers.repository';
 import {
   AdminCustomerDetail,
   AdminCustomerListQuery,
@@ -293,12 +298,19 @@ export class CustomersService {
       skipFor(query),
       query.limit,
     );
-    const users = new Map(
-      (await this.users.findManyByIds(items.map((p) => p.userId))).map((u) => [u.id, u]),
-    );
+    const [userList, defaultAddresses] = await Promise.all([
+      this.users.findManyByIds(items.map((p) => p.userId)),
+      this.repository.defaultAddressesByCustomerIds(items.map((p) => p.id)),
+    ]);
+    const users = new Map(userList.map((u) => [u.id, u]));
     return {
       data: items.map((profile) =>
-        this.toSummary(profile, users.get(profile.userId) ?? null, false),
+        this.toSummary(
+          profile,
+          users.get(profile.userId) ?? null,
+          false,
+          defaultAddresses.get(profile.id) ?? null,
+        ),
       ),
       meta: { page: query.page, limit: query.limit, total },
     };
@@ -332,8 +344,13 @@ export class CustomersService {
         return toAdminAddressView(address, serviceability, photoUrl);
       }),
     );
+    const primaryAddress =
+      addresses.find((a) => a.isDefault && a.isActive) ??
+      addresses.find((a) => a.isActive) ??
+      addresses[0] ??
+      null;
     return {
-      ...this.toSummary(profile, user, false),
+      ...this.toSummary(profile, user, false, primaryAddress),
       updatedAt: profile.updatedAt,
       addresses: addressViews,
     };
@@ -433,7 +450,13 @@ export class CustomersService {
     profile: ProfileRecord,
     user: UserRecord | null,
     maskedMobile: boolean,
+    address: AddressRecord | null = null,
   ): AdminCustomerSummary {
+    const fullAddress = address
+      ? [address.line, address.line2, address.area, address.city, address.state, address.pincode]
+          .filter((part): part is string => Boolean(part && part.trim()))
+          .join(', ')
+      : null;
     return {
       id: profile.id,
       userId: profile.userId,
@@ -443,6 +466,9 @@ export class CustomersService {
       preferredLanguage: profile.preferredLanguage,
       verificationStatus: profile.verificationStatus,
       accountStatus: user?.status ?? 'ACTIVE',
+      locality: address?.area ?? null,
+      city: address?.city ?? null,
+      fullAddress,
       createdAt: profile.createdAt,
     };
   }

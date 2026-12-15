@@ -23,6 +23,8 @@ import { WorkersService } from '../workers/workers.service';
 import { AttendanceActor, AttendanceService } from './attendance.service';
 import {
   AdminAttendanceView,
+  AdminGlobalAttendanceQuery,
+  AdminGlobalAttendanceView,
   AdminRecordAttendanceDto,
   AttendanceListQuery,
   AttendanceSummaryQuery,
@@ -176,6 +178,19 @@ export class AdminAttendanceController {
     private readonly attendance: AttendanceService,
     private readonly users: UsersService,
   ) {}
+
+  @Get('attendance')
+  @ApiPageResponse(AdminGlobalAttendanceView)
+  @Permissions(PermissionCode.ATTENDANCE_VIEW)
+  @ApiOperation({
+    summary:
+      'Global attendance listing across bookings with date-range, worker, booking, and status filters',
+    description:
+      'Paginated list ordered newest India calendar date first. Supports `from`/`to` (YYYY-MM-DD), `workerId`, `bookingId`, and `status`.',
+  })
+  listGlobal(@Query() query: AdminGlobalAttendanceQuery): Promise<Page<AdminGlobalAttendanceView>> {
+    return this.attendance.adminListGlobal(query);
+  }
 
   @Get('attendance/bookings/:bookingId')
   @ApiPageResponse(AdminAttendanceView)

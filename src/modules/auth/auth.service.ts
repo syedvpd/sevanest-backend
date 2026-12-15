@@ -117,8 +117,8 @@ export class AuthService {
       throw this.suspended();
     }
 
-    await this.throttle.release(accountKey, clientIp);
-    const [tokens, access] = await Promise.all([
+    const [, tokens, access] = await Promise.all([
+      this.throttle.release(accountKey, clientIp),
       this.sessions.startSession(user.id, device),
       this.users.getAccess(user.id),
     ]);

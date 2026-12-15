@@ -141,6 +141,63 @@ export class AttendanceRepository {
     });
   }
 
+  async listGlobal(
+    filter: {
+      from?: string;
+      to?: string;
+      workerId?: string;
+      bookingId?: string;
+      status?: AttendanceStatusValue;
+    },
+    skip: number,
+    take: number,
+  ): Promise<{
+    items: Array<
+      AttendanceRecordRow & {
+        workerName: string | null;
+        bookingStatus: string;
+        categoryName: string | null;
+      }
+    >;
+    total: number;
+  }> {
+    const where: Prisma.AttendanceRecordWhereInput = {
+      ...(filter.workerId ? { workerId: filter.workerId } : {}),
+      ...(filter.bookingId ? { bookingId: filter.bookingId } : {}),
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.from || filter.to
+        ? {
+            date: {
+              ...(filter.from ? { gte: day(filter.from) } : {}),
+              ...(filter.to ? { lte: day(filter.to) } : {}),
+            },
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.attendanceRecord.findMany({
+        where,
+        orderBy: [{ date: 'desc' }, { id: 'desc' }],
+        skip,
+        take,
+        include: {
+          worker: { select: { name: true } },
+          booking: { select: { status: true, category: { select: { name: true } } } },
+        },
+      }),
+      this.prisma.attendanceRecord.count({ where }),
+    ]);
+    return {
+      items: rows.map((r) => ({
+        ...toRow(r),
+        workerName: r.worker?.name ?? null,
+        bookingStatus: r.booking.status,
+        categoryName: r.booking.category?.name ?? null,
+      })),
+      total,
+    };
+  }
+
   async countByStatus(
     bookingId: string,
     range: { from: string; to: string },

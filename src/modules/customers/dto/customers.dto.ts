@@ -277,6 +277,16 @@ export class AdminCustomerSummary {
   @ApiProperty() preferredLanguage!: string;
   @ApiProperty({ enum: ['PENDING', 'VERIFIED'] }) verificationStatus!: string;
   @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) accountStatus!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Default/active address locality (area).',
+  })
+  locality!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Default/active address city.' })
+  city!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Formatted default/active address.' })
+  fullAddress!: string | null;
   @ApiProperty() createdAt!: Date;
 }
 

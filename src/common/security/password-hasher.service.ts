@@ -1,5 +1,5 @@
 import { randomBytes, scrypt, ScryptOptions, timingSafeEqual } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConcurrencyLimiter } from '../concurrency/limiter';
 
 /** scrypt cost parameters (OWASP-recommended memory-hard setting). They are stored in every hash, so they can be raised later. */
@@ -41,8 +41,12 @@ function scryptOptions(N: number, r: number, p: number): ScryptOptions {
  * Format: scrypt$N$r$p$salt$hash (base64url). Plain-text passwords are never stored or logged.
  */
 @Injectable()
-export class PasswordHasher {
+export class PasswordHasher implements OnModuleInit {
   private dummy?: Promise<string>;
+
+  onModuleInit(): void {
+    void this.dummyHash();
+  }
 
   async hash(password: string): Promise<string> {
     const { N, r, p } = DEFAULT_PARAMS;

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CustomerVerificationStatus, Prisma } from '../../generated/prisma/client';
+import { Prisma, type CustomerVerificationStatus } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 
 type Db = Prisma.TransactionClient | PrismaService;
@@ -251,6 +251,55 @@ export class CustomersRepository {
     tx: Prisma.TransactionClient,
   ): Promise<AddressRecord> {
     return toAddress(await tx.customerAddress.create({ data, select: ADDRESS_SELECT }));
+  }
+
+  async defaultAddressesByCustomerIds(
+    customerIds: string[],
+    db: Db = this.prisma,
+  ): Promise<Map<string, AddressRecord>> {
+    if (customerIds.length === 0) return new Map();
+    const rows = await db.$queryRaw<
+      Array<{
+        id: string;
+        customerId: string;
+        line: string;
+        area: string;
+        city: string;
+        pincode: string;
+        label: string | null;
+        line2: string | null;
+        state: string | null;
+        latitude: number | null;
+        longitude: number | null;
+        isDefault: boolean;
+        isActive: boolean;
+        photoObjectKey: string | null;
+        createdAt: Date;
+        updatedAt: Date;
+      }>
+    >(Prisma.sql`
+      SELECT DISTINCT ON (customer_id)
+        id,
+        customer_id AS "customerId",
+        line,
+        area,
+        city,
+        pincode,
+        label,
+        line2,
+        state,
+        latitude::float8 AS latitude,
+        longitude::float8 AS longitude,
+        is_default AS "isDefault",
+        is_active AS "isActive",
+        photo_object_key AS "photoObjectKey",
+        created_at AS "createdAt",
+        updated_at AS "updatedAt"
+      FROM customer_addresses
+      WHERE customer_id = ANY(${customerIds}::uuid[]) AND is_active = true
+      ORDER BY customer_id, is_default DESC, updated_at DESC, id DESC
+    `);
+    return new Map(rows.map((r) => [r.customerId, r]));
   }
 
   /** Ownership is part of the query: an address id from another customer simply is not found. */

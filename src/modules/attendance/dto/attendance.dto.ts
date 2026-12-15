@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEnum, IsOptional, IsString, Length, Matches } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
 import { PageQueryDto } from '../../../common/pagination/pagination';
 import { WorkerDisplayView } from '../../booking/dto/booking.dto';
 
@@ -89,6 +89,23 @@ export class AttendanceListQuery extends PageQueryDto {
   to?: string;
 }
 
+export class AdminGlobalAttendanceQuery extends AttendanceListQuery {
+  @ApiPropertyOptional({ description: 'Filter by worker UUID.' })
+  @IsOptional()
+  @IsUUID()
+  workerId?: string;
+
+  @ApiPropertyOptional({ description: 'Filter by booking UUID.' })
+  @IsOptional()
+  @IsUUID()
+  bookingId?: string;
+
+  @ApiPropertyOptional({ enum: ATTENDANCE_STATUSES, description: 'Filter by attendance status.' })
+  @IsOptional()
+  @IsIn(ATTENDANCE_STATUSES)
+  status?: AttendanceStatusValue;
+}
+
 export class AttendanceSummaryQuery {
   @ApiProperty({ example: '2026-11', description: 'The calendar month, YYYY-MM.' })
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'month must be YYYY-MM' })
@@ -162,4 +179,12 @@ export class AdminAttendanceView extends AttendanceView {
   @ApiProperty() workerId!: string;
   @ApiProperty() recordedByUserId!: string;
   @ApiProperty({ type: [AttendanceHistoryEntry] }) history!: AttendanceHistoryEntry[];
+}
+
+export class AdminGlobalAttendanceView extends AttendanceView {
+  @ApiProperty() workerId!: string;
+  @ApiProperty({ nullable: true, type: String }) workerName!: string | null;
+  @ApiProperty() recordedByUserId!: string;
+  @ApiProperty() bookingStatus!: string;
+  @ApiProperty({ nullable: true, type: String }) categoryName!: string | null;
 }
