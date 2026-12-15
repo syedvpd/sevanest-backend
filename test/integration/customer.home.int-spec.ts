@@ -137,15 +137,15 @@ describe('Customer home and shortlist (integration)', () => {
       expect((await homeBody(c2)).activeBooking?.worker).toMatchObject({ verified: true });
     });
 
-    it('keeps one representative active booking (the newest) and counts all unfinished ones', async () => {
+    it('prioritizes ACTIVE > CONFIRMED > newest unfinished booking and counts all unfinished ones', async () => {
       const c = await newCustomer();
       const first = await makeBooking(api, admin, c, area.id, 'ACTIVE');
       const second = await makeBooking(api, admin, c, area.id, 'ACTIVE');
       const third = await makeBooking(api, admin, c, area.id, 'MATCHED');
       let body = await homeBody(c);
       expect(body.activeBookingsTotal).toBe(3);
-      expect(body.activeBooking?.id).toBe(third.id);
-      // finishing the newest moves the representative to the next newest and lowers the count
+      expect(body.activeBooking?.id).toBe(second.id);
+      // cancelling a newer MATCHED booking lowers the count while keeping the newest ACTIVE booking
       await as(api, c).post(`/api/v1/bookings/${third.id}/cancel`, { reason: 'changed my mind' });
       body = await homeBody(c);
       expect(body.activeBookingsTotal).toBe(2);
