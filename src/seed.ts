@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AuditModule } from './common/audit/audit.module';
+import { OutboxModule } from './common/outbox/outbox.module';
 import { RetentionRegistryModule } from './common/retention/retention.registry';
 import { AppConfigModule } from './config/config.module';
 import { AppConfigService } from './config/app-config.service';
@@ -18,6 +19,7 @@ import { UsersModule } from './modules/users/users.module';
     AppConfigModule,
     DatabaseModule,
     AuditModule,
+    OutboxModule,
     RetentionRegistryModule,
     UsersModule,
     ServiceCategoriesModule,
