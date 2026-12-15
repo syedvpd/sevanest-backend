@@ -253,7 +253,7 @@ export class InterviewWorkerView {
     nullable: true,
     type: String,
     description:
-      'Worker contact phone number (E.164); returned only while the interview is CONFIRMED.',
+      'Worker contact phone number (E.164); returned for open interviews (REQUESTED, CONFIRMED, RESCHEDULE_PROPOSED).',
   })
   phone?: string | null;
 }

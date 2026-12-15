@@ -154,6 +154,8 @@ export class CustomerInterviewsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Accept the other time the worker proposed - it becomes the agreed time',
+    description:
+      'Returns 409 INTERVIEW_CONFLICT if the proposed time overlaps another confirmed interview or trial for the worker.',
   })
   acceptProposal(
     @Param('interviewId', ParseUUIDPipe) id: string,

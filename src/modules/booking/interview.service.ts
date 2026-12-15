@@ -30,6 +30,8 @@ import { BookingActor, BookingErrorCode, BookingService } from './booking.servic
 import type { WorkerDisplayView } from './dto/booking.dto';
 import { InterviewRecord, InterviewRepository } from './interview.repository';
 
+const OPEN_INTERVIEW_STATUSES = new Set(['REQUESTED', 'CONFIRMED', 'RESCHEDULE_PROPOSED']);
+
 export const InterviewErrorCode = {
   INTERVIEW_NOT_FOUND: 'INTERVIEW_NOT_FOUND',
   INTERVIEW_ALREADY_OPEN: 'INTERVIEW_ALREADY_OPEN',
@@ -182,7 +184,7 @@ export class InterviewService {
                   name: d.name,
                   initials: d.initials,
                   photoUrl: d.photoUrl,
-                  phone: i.status === 'CONFIRMED' ? (c?.phone ?? null) : null,
+                  phone: OPEN_INTERVIEW_STATUSES.has(i.status) ? (c?.phone ?? null) : null,
                 }
               : null,
         };
@@ -282,7 +284,7 @@ export class InterviewService {
                 name: d.name,
                 initials: d.initials,
                 photoUrl: d.photoUrl,
-                phone: session.status === 'CONFIRMED' ? (c?.phone ?? null) : null,
+                phone: OPEN_INTERVIEW_STATUSES.has(session.status) ? (c?.phone ?? null) : null,
               }
             : null,
       };
@@ -345,9 +347,6 @@ export class InterviewService {
     return this.session(interviewId, actor, ['WORKER', 'ADMIN'], async (booking, s, tx) => {
       if (s.status === 'CONFIRMED') return s;
       this.requireStatus(s, ['REQUESTED']);
-      if (booking.workerId) {
-        await this.assertSlotAvailable(booking.workerId, s.preferredAt, tx, s.id);
-      }
       const updated = await this.repo.update(
         s.id,
         { status: 'CONFIRMED', scheduledAt: s.preferredAt },
@@ -435,9 +434,6 @@ export class InterviewService {
         throw this.invalid('proposedAt', 'the proposed time has already passed');
       }
       const at = s.proposedAt;
-      if (booking.workerId) {
-        await this.assertSlotAvailable(booking.workerId, at, tx, s.id);
-      }
       const updated = await this.repo.update(
         s.id,
         { status: 'CONFIRMED', scheduledAt: at, proposedAt: null, proposedByKind: null },
