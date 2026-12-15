@@ -49,6 +49,7 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
         isWorkerBusy: jest.fn(() => Promise.resolve(false)),
         findById: jest.fn(() => Promise.resolve({ ...baseBooking })),
         findManyByIds: jest.fn(() => Promise.resolve([{ ...baseBooking }])),
+        list: jest.fn(() => Promise.resolve({ items: [{ ...baseBooking }], total: 1 })),
         listEvents: jest.fn(() => Promise.resolve([])),
       };
       const mockCategories = {
@@ -92,6 +93,7 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
       const mockAlerts = {
         record: jest.fn(() => Promise.resolve(undefined)),
         autoResolve: jest.fn(() => Promise.resolve(undefined)),
+        raise: jest.fn(() => Promise.resolve(undefined)),
       };
       const mockConfig = {
         travelBufferMinutes: 30,
@@ -100,6 +102,7 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
       };
       const mockInterviews = {
         findOpen: jest.fn(() => Promise.resolve({ id: 'interview-1' })),
+        cancelOpen: jest.fn(() => Promise.resolve(undefined)),
       };
 
       const service = new BookingService(
@@ -118,7 +121,7 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
         mockInterviews as never,
       );
 
-      return { service, mockRepo, mockSearch, mockInterviews };
+      return { service, mockRepo, mockSearch, mockInterviews, mockOutbox };
     }
 
     it('omits window and skips isWorkerBusy when forInterview=true', async () => {
@@ -176,6 +179,89 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
       const confirmed = await service.getMine('customer-user-1', 'booking-1');
       expect(confirmed.allowedActions).not.toContain('replace');
       expect(confirmed.paymentId).toBe('payment-1');
+    });
+
+    it('prioritizes ACTIVE > CONFIRMED > newest unfinished booking in activeForCustomer', async () => {
+      const { service, mockRepo } = makeBookingService();
+      const matched = { ...baseBooking, id: 'b-matched', status: 'MATCHED' as const };
+      const confirmed = { ...baseBooking, id: 'b-confirmed', status: 'CONFIRMED' as never };
+      const active = { ...baseBooking, id: 'b-active', status: 'ACTIVE' as never };
+
+      mockRepo.list
+        .mockResolvedValueOnce({ items: [matched], total: 3 })
+        .mockResolvedValueOnce({ items: [active], total: 1 });
+      const resActive = await service.activeForCustomer('customer-user-1');
+      expect(resActive.booking?.id).toBe('b-active');
+      expect(resActive.total).toBe(3);
+
+      mockRepo.list
+        .mockResolvedValueOnce({ items: [matched], total: 2 })
+        .mockResolvedValueOnce({ items: [], total: 0 })
+        .mockResolvedValueOnce({ items: [confirmed], total: 1 });
+      const resConfirmed = await service.activeForCustomer('customer-user-1');
+      expect(resConfirmed.booking?.id).toBe('b-confirmed');
+      expect(resConfirmed.total).toBe(2);
+    });
+
+    it('emits distinct WORKER_DECLINED params for timeout vs explicit decline with permitted worker name', async () => {
+      const { service, mockRepo, mockOutbox } = makeBookingService();
+      const past = new Date(Date.now() - 3600_000);
+      mockRepo.lock.mockResolvedValueOnce({
+        ...baseBooking,
+        id: '725db7aa-0000-4000-8000-000000000000',
+        status: 'MATCHED' as const,
+        startDate: '2026-11-07' as never,
+        workerRespondedAt: null,
+        respondBy: past as never,
+      });
+
+      const ok = await service.autoReassignNoResponse(
+        '725db7aa-0000-4000-8000-000000000000',
+        new Date(),
+      );
+      expect(ok).toBe(true);
+      expect(mockOutbox.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'WORKER_DECLINED',
+          params: expect.objectContaining({
+            bookingReference: '#725DB7',
+            startDate: '2026-11-07',
+            declineKind: 'TIMEOUT',
+          }),
+        }),
+        expect.anything(),
+      );
+      const timeoutParams = (
+        (mockOutbox.notify.mock.calls as unknown[][])[0][0] as { params: Record<string, string> }
+      ).params;
+      expect(timeoutParams.workerName).toBeUndefined();
+
+      mockOutbox.notify.mockClear();
+      mockRepo.lock.mockResolvedValueOnce({
+        ...baseBooking,
+        id: '725db7aa-0000-4000-8000-000000000000',
+        status: 'INTERVIEW_TRIAL_SCHEDULED' as never,
+        startDate: '2026-11-07' as never,
+      });
+      await service.act(
+        '725db7aa-0000-4000-8000-000000000000',
+        'decline',
+        { reason: 'Personal emergency' },
+        { kind: 'WORKER', userId: 'worker-user-1', workerId: 'worker-1' },
+      );
+      expect(mockOutbox.notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'WORKER_DECLINED',
+          params: expect.objectContaining({
+            bookingReference: '#725DB7',
+            startDate: '2026-11-07',
+            workerName: 'Test W.',
+            declineKind: 'REJECTED',
+            reason: 'Worker declined the booking',
+          }),
+        }),
+        expect.anything(),
+      );
     });
   });
 

@@ -208,6 +208,24 @@ export function notificationContent(
       body: `Updated documents were submitted for ${formatted.checkType ?? ''} verification.`,
     };
   }
+  if (event === 'WORKER_DECLINED' && (params.declineKind || params.bookingReference)) {
+    const ref = formatted.bookingReference
+      ? `booking ${formatted.bookingReference}`
+      : 'your booking';
+    const dateSuffix = formatted.startDate ? ` (service date: ${formatted.startDate})` : '';
+    const who = formatted.workerName || 'The matched worker';
+    if (params.declineKind === 'TIMEOUT') {
+      return {
+        title: 'Worker did not respond in time',
+        body: `${who} did not respond in time for ${ref}${dateSuffix}. We are finding another worker for you.`,
+      };
+    }
+    const reasonSuffix = formatted.reason ? ` Reason: ${formatted.reason}.` : '';
+    return {
+      title: 'Worker declined booking',
+      body: `${who} declined ${ref}${dateSuffix}.${reasonSuffix} We will find another worker for you.`,
+    };
+  }
   return {
     title: template?.title ? render(template.title, formatted) : null,
     body: template ? render(template.body, formatted) : '',

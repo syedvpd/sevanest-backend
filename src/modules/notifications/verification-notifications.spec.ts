@@ -76,4 +76,34 @@ describe('verification notification identity, audience and routing', () => {
       expect(routeFor(params, event)).toEqual({ type: 'verification', id: params.workerId });
     },
   );
+
+  it('distinguishes WORKER_DECLINED rejection vs timeout and preserves legacy fallback', () => {
+    const legacy = { title: 'Worker unavailable', body: 'The matched worker is not available.' };
+    expect(notificationContent(legacy, 'WORKER_DECLINED', { bookingId: 'b-1' })).toEqual(legacy);
+
+    const timeout = notificationContent(legacy, 'WORKER_DECLINED', {
+      bookingId: 'b-1',
+      bookingReference: '#725DB7',
+      startDate: '2026-11-07',
+      declineKind: 'TIMEOUT',
+    });
+    expect(timeout.title).toBe('Worker did not respond in time');
+    expect(timeout.body).toContain('#725DB7');
+    expect(timeout.body).toContain('7 Nov 2026');
+    expect(timeout.body).toContain('did not respond in time');
+
+    const rejected = notificationContent(legacy, 'WORKER_DECLINED', {
+      bookingId: 'b-1',
+      bookingReference: '#725DB7',
+      workerName: 'Anita S.',
+      startDate: '2026-11-07',
+      reason: 'Worker declined the booking',
+      declineKind: 'REJECTED',
+    });
+    expect(rejected.title).toBe('Worker declined booking');
+    expect(rejected.body).toContain('Anita S.');
+    expect(rejected.body).toContain('#725DB7');
+    expect(rejected.body).toContain('7 Nov 2026');
+    expect(rejected.body).toContain('Worker declined the booking');
+  });
 });

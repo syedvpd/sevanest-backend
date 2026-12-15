@@ -493,14 +493,24 @@ export class BookingService {
   }
 
   /**
-   * The newest booking that is not finished (for the Home screen), or null, plus how many unfinished bookings the customer has.
-   * A customer may hold several at once; the representative one is the most recently created (list order: newest first).
+   * The customer's representative unfinished booking for the Home screen, plus total unfinished count.
+   * Priority: newest ACTIVE -> newest CONFIRMED -> newest unfinished booking.
    */
   async activeForCustomer(
     customerUserId: string,
   ): Promise<{ booking: CustomerBookingView | null; total: number }> {
     const { items, total } = await this.repository.list({ customerUserId, openOnly: true }, 0, 1);
-    return { booking: (await this.customerViews(items))[0] ?? null, total };
+    let chosen = items[0] ?? null;
+    if (chosen && chosen.status !== 'ACTIVE' && total > 1) {
+      const active = await this.repository.list({ customerUserId, status: 'ACTIVE' }, 0, 1);
+      if (active.items[0]) {
+        chosen = active.items[0];
+      } else if (chosen.status !== 'CONFIRMED') {
+        const confirmed = await this.repository.list({ customerUserId, status: 'CONFIRMED' }, 0, 1);
+        if (confirmed.items[0]) chosen = confirmed.items[0];
+      }
+    }
+    return { booking: chosen ? ((await this.customerViews([chosen]))[0] ?? null) : null, total };
   }
 
   /** The newest ACTIVE (service running) booking of the customer, or null; for the Home attendance card. */
@@ -1464,11 +1474,16 @@ export class BookingService {
           tx,
           { action: audit, note: dto.reason },
         );
+        const declineParams = await this.workerUnavailableParams(
+          booking,
+          'REJECTED',
+          actor.kind === 'ADMIN' ? dto.reason : 'Worker declined the booking',
+        );
         await this.outbox.notify(
           {
             event: NotificationEvent.WORKER_DECLINED,
             recipients: [booking.customerUserId],
-            params: { bookingId: booking.id },
+            params: declineParams,
           },
           tx,
         );
@@ -2170,11 +2185,16 @@ export class BookingService {
         tx,
         { action: 'booking.auto_reassign', note: 'The matched worker did not respond in time' },
       );
+      const timeoutParams = await this.workerUnavailableParams(
+        booking,
+        'TIMEOUT',
+        'The matched worker did not respond in time',
+      );
       await this.outbox.notify(
         {
           event: NotificationEvent.WORKER_DECLINED,
           recipients: [booking.customerUserId],
-          params: { bookingId: booking.id },
+          params: timeoutParams,
         },
         tx,
       );
@@ -2228,6 +2248,22 @@ export class BookingService {
       this.logger.log(`Booking ${booking.id} auto-cancelled: unpaid after ${olderThanHours} h`);
       return true;
     });
+  }
+
+  private async workerUnavailableParams(
+    booking: BookingRecord,
+    declineKind: 'REJECTED' | 'TIMEOUT',
+    reason?: string | null,
+  ): Promise<Record<string, string>> {
+    const display = await this.displayWorkerOf(booking);
+    return {
+      bookingId: booking.id,
+      bookingReference: `#${booking.id.slice(0, 6).toUpperCase()}`,
+      declineKind,
+      ...(booking.startDate ? { startDate: booking.startDate } : {}),
+      ...(display?.displayName ? { workerName: display.displayName } : {}),
+      ...(reason?.trim() ? { reason: reason.trim() } : {}),
+    };
   }
 
   private notFound(): DomainException {
