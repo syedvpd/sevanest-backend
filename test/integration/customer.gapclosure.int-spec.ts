@@ -378,5 +378,21 @@ describe('Customer app gap closure (integration)', () => {
       expect(JSON.stringify(me.body)).not.toContain('customer-photos');
       expect(Object.keys(me.body as object).filter((k) => /photo/i.test(k))).toEqual([]);
     });
+
+    it('deletes a saved profile photo idempotently (204) and returns 404 on subsequent GET', async () => {
+      const owner = await newCustomer('Photo Delete');
+      const up = await request(owner, { contentType: 'image/png', sizeBytes: 100 });
+      expect(up.status).toBe(201);
+      const photoId = (up.body as { photoId: string }).photoId;
+      const key = api.storage.issuedUploads.at(-1)!.objectKey;
+      api.storage.simulateUpload(key, 100, SAMPLE_PNG);
+      expect((await as(api, owner).post(`${PHOTO}/${photoId}/confirm`)).status).toBe(200);
+      expect((await as(api, owner).get(PHOTO)).status).toBe(200);
+
+      expect((await as(api, owner).delete(PHOTO)).status).toBe(204);
+      expect((await as(api, owner).get(PHOTO)).status).toBe(404);
+      // Repeating DELETE when none exists is idempotent (204)
+      expect((await as(api, owner).delete(PHOTO)).status).toBe(204);
+    });
   });
 });

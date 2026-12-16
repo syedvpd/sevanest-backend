@@ -85,6 +85,23 @@ export class CustomerPhotoRepository {
     return old;
   }
 
+  /** Removes all READY photos of the customer and returns them so their storage objects can be deleted. */
+  async deleteReady(
+    customerUserId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<CustomerPhotoRecord[]> {
+    const existing = await tx.customerProfilePhoto.findMany({
+      where: { customerUserId, status: 'READY' },
+      select: SELECT,
+    });
+    if (existing.length > 0) {
+      await tx.customerProfilePhoto.deleteMany({
+        where: { id: { in: existing.map((p) => p.id) } },
+      });
+    }
+    return existing;
+  }
+
   /** The newest READY photo of the customer. */
   current(customerUserId: string): Promise<CustomerPhotoRecord | null> {
     return this.prisma.customerProfilePhoto.findFirst({

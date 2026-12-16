@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -8,7 +9,7 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/auth.decorators';
 import type { AuthenticatedUser } from '../../common/decorators/auth.decorators';
 import { RequireUserType } from '../../common/decorators/user-type.decorator';
@@ -70,5 +71,17 @@ export class CustomerPhotoController {
   })
   mine(@CurrentUser() user: AuthenticatedUser): Promise<PhotoLink> {
     return this.photos.getMine(user.userId);
+  }
+
+  @Delete()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Current profile photo deleted (idempotent)' })
+  @ApiOperation({
+    summary: 'Delete my saved profile photo',
+    description:
+      'Removes the current saved profile photo and its stored renditions. Repeating when none exists is a harmless 204.',
+  })
+  remove(@CurrentUser() user: AuthenticatedUser): Promise<void> {
+    return this.photos.deleteMine(user.userId);
   }
 }

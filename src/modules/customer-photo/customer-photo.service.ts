@@ -232,6 +232,36 @@ export class CustomerPhotoService {
     };
   }
 
+  /** Removes the signed-in customer's saved profile photo (idempotent 204). */
+  async deleteMine(userId: string): Promise<void> {
+    const removed = await this.repository.transaction(async (tx) => {
+      await this.repository.lockCustomer(userId, tx);
+      const rows = await this.repository.deleteReady(userId, tx);
+      for (const row of rows) {
+        await this.audit.record(
+          {
+            action: 'customer.photo_delete',
+            entityType: 'customer_profile_photo',
+            entityId: row.id,
+            actorId: userId,
+          },
+          tx,
+        );
+      }
+      return rows;
+    });
+    const keys = removed
+      .flatMap((p) => [p.objectKey, p.cardObjectKey, p.largeObjectKey])
+      .filter((key): key is string => Boolean(key));
+    await Promise.all(
+      keys.map((key) =>
+        this.storage.deleteObject(key).catch(() => {
+          this.logger.warn(`Could not remove deleted customer photo object ${key}`);
+        }),
+      ),
+    );
+  }
+
   /** Worker loop: deletes the objects and rows of uploads never confirmed within `olderThanMs`. Returns how many were discarded. */
   async purgeAbandonedUploads(olderThanMs: number, limit = 50): Promise<number> {
     const rows = await this.repository.findAbandoned(new Date(Date.now() - olderThanMs), limit);
