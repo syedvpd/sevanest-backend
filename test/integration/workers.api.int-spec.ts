@@ -644,6 +644,8 @@ describe('Workers API (integration)', () => {
           'applicationStatus',
           'categories',
           'createdAt',
+          'experienceMonths',
+          'experienceYears',
           'id',
           'isFullyVerified',
           'matchingEligible',

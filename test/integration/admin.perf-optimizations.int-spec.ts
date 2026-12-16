@@ -94,7 +94,13 @@ describe('Admin performance optimizations & global attendance (integration)', ()
 
   it('GET /admin/service-areas includes activeWorkersCount matching verifiedActiveWorkerCount', async () => {
     const area = await createArea(api, admin);
-    const res = await as(api, admin).get('/api/v1/admin/service-areas?limit=50').expect(200);
+    const single = await as(api, admin).get(`/api/v1/admin/service-areas/${area.id}`).expect(200);
+    expect(typeof single.body.activeWorkersCount).toBe('number');
+    expect(single.body.activeWorkersCount).toBe(single.body.verifiedActiveWorkerCount);
+
+    const res = await as(api, admin)
+      .get(`/api/v1/admin/service-areas?city=${encodeURIComponent(area.city)}&limit=100`)
+      .expect(200);
     const found = res.body.data.find((a: { id: string }) => a.id === area.id);
     expect(found).toBeDefined();
     expect(typeof found.activeWorkersCount).toBe('number');
