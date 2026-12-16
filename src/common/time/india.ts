@@ -12,6 +12,12 @@ export function indiaToday(now: Date = new Date()): string {
   }).format(now);
 }
 
+/** Minutes since midnight in India (Asia/Kolkata, UTC+05:30, 0..1439). */
+export function indiaNowMinutes(now: Date = new Date()): number {
+  const ist = new Date(now.getTime() + 330 * 60_000);
+  return ist.getUTCHours() * 60 + ist.getUTCMinutes();
+}
+
 /** True for a real calendar date written as YYYY-MM-DD (rejects 2026-02-30 and 2026-13-01). */
 export function isRealDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

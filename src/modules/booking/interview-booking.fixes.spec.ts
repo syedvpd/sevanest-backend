@@ -263,6 +263,49 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
         expect.anything(),
       );
     });
+
+    it('autoStartConfirmed activates due CONFIRMED bookings and skips future ones', async () => {
+      const { service, mockRepo, mockOutbox } = makeBookingService();
+      // 2026-12-16 09:00 IST = 2026-12-16T03:30:00Z (540 minutes in IST)
+      const now = new Date('2026-12-16T03:30:00.000Z');
+
+      mockRepo.lock.mockResolvedValueOnce({
+        ...baseBooking,
+        status: 'CONFIRMED' as never,
+        startDate: '2026-12-16' as never,
+        fromMinute: 480,
+      });
+      expect(await service.autoStartConfirmed('booking-1', now)).toBe(true);
+      expect(mockRepo.update).toHaveBeenCalledWith(
+        'booking-1',
+        { status: 'ACTIVE' },
+        expect.anything(),
+      );
+      expect(mockOutbox.notify).toHaveBeenCalledWith(
+        expect.objectContaining({ event: 'BOOKING_STARTED' }),
+        expect.anything(),
+      );
+
+      // Same day but start time in the future (600 > 540) -> stays CONFIRMED
+      mockOutbox.notify.mockClear();
+      mockRepo.lock.mockResolvedValueOnce({
+        ...baseBooking,
+        status: 'CONFIRMED' as never,
+        startDate: '2026-12-16' as never,
+        fromMinute: 600,
+      });
+      expect(await service.autoStartConfirmed('booking-1', now)).toBe(false);
+      expect(mockOutbox.notify).not.toHaveBeenCalled();
+
+      // Future date -> stays CONFIRMED
+      mockRepo.lock.mockResolvedValueOnce({
+        ...baseBooking,
+        status: 'CONFIRMED' as never,
+        startDate: '2026-12-17' as never,
+        fromMinute: 0,
+      });
+      expect(await service.autoStartConfirmed('booking-1', now)).toBe(false);
+    });
   });
 
   describe('SLOT_TAKEN on InterviewService.request and reschedule', () => {

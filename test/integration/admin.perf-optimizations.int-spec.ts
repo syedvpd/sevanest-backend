@@ -136,4 +136,30 @@ describe('Admin performance optimizations & global attendance (integration)', ()
     expect(list.body.data[0].bookingStatus).toBe('ACTIVE');
     expect(list.body.data[0].workerName).toBeTruthy();
   });
+
+  it('auto-activates due CONFIRMED booking on worker check-in while rejecting future CONFIRMED bookings', async () => {
+    await setRequiredChecks(api, admin, ['IDENTITY']);
+    const area = await createArea(api, admin);
+    const customer = await loginWithOtp(api, { appType: 'CUSTOMER' });
+    const dueBooking = await makeBooking(api, admin, customer, area.id, 'CONFIRMED');
+    const date = today();
+    await api.prisma
+      .$executeRaw`UPDATE bookings SET start_date = ${date}::date, from_minute = 0 WHERE id = ${dueBooking.id}::uuid`;
+
+    const checkIn = await as(api, dueBooking.worker)
+      .post(`/api/v1/workers/me/attendance/bookings/${dueBooking.id}/check-in`)
+      .expect(201);
+    expect(checkIn.body.status).toBe('PRESENT');
+    expect(checkIn.body.checkInAt).toBeTruthy();
+
+    const updated = await api.prisma.booking.findUnique({ where: { id: dueBooking.id } });
+    expect(updated?.status).toBe('ACTIVE');
+
+    // Future CONFIRMED booking (makeBooking defaults to tomorrow) must still return 409 BOOKING_NOT_ACTIVE
+    const futureBooking = await makeBooking(api, admin, customer, area.id, 'CONFIRMED');
+    const rejected = await as(api, futureBooking.worker)
+      .post(`/api/v1/workers/me/attendance/bookings/${futureBooking.id}/check-in`)
+      .expect(409);
+    expect(rejected.body.code).toBe('BOOKING_NOT_ACTIVE');
+  });
 });

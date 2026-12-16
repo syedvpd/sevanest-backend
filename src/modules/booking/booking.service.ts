@@ -8,7 +8,7 @@ import { isUniqueViolation } from '../../common/errors/prisma-errors';
 import { NotificationEvent } from '../../common/outbox/notification-events';
 import { OutboxService } from '../../common/outbox/outbox.service';
 import { Page, PageQueryDto, skipFor } from '../../common/pagination/pagination';
-import { createdRange, indiaToday, isRealDate } from '../../common/time/india';
+import { createdRange, indiaNowMinutes, indiaToday, isRealDate } from '../../common/time/india';
 import type { Prisma } from '../../generated/prisma/client';
 import { AppConfigService } from '../../config/app-config.service';
 import { toMinutes, toText } from '../availability/domain/time-windows';
@@ -2227,6 +2227,44 @@ export class BookingService {
         tx,
       );
       this.logger.log(`Booking ${booking.id} returned to matching: no worker response`);
+      return true;
+    });
+  }
+
+  /** True when a CONFIRMED booking has reached its scheduled India start date and time. */
+  isStartDue(
+    booking: { status: string; startDate: string | null; engagement: string; fromMinute: number },
+    now: Date = new Date(),
+  ): boolean {
+    if (booking.status !== 'CONFIRMED' || !booking.startDate) return false;
+    const today = indiaToday(now);
+    if (booking.startDate < today) return true;
+    if (booking.startDate > today) return false;
+    return booking.engagement === 'LIVE_IN' || booking.fromMinute <= indiaNowMinutes(now);
+  }
+
+  /**
+   * Transitions a CONFIRMED booking to ACTIVE once its scheduled India start date and time arrive.
+   * Safe to repeat or call concurrently: row-locked, returns false when not due or already moved.
+   */
+  async autoStartConfirmed(bookingId: string, now: Date = new Date()): Promise<boolean> {
+    return this.repository.transaction(async (tx) => {
+      const booking = await this.repository.lock(bookingId, tx);
+      if (!booking || !this.isStartDue(booking, now)) {
+        return false;
+      }
+      const actor: BookingActor = { kind: 'SYSTEM', userId: null };
+      await this.move(booking, { status: 'ACTIVE' }, actor, tx, {
+        action: 'booking.auto_start',
+        note: 'Service start time reached',
+      });
+      await this.notifyBoth(
+        booking,
+        NotificationEvent.BOOKING_STARTED,
+        { bookingId: booking.id },
+        tx,
+      );
+      this.logger.log(`Booking ${booking.id} auto-activated on scheduled start`);
       return true;
     });
   }

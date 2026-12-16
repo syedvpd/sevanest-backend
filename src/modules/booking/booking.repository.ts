@@ -390,6 +390,26 @@ export class BookingRepository {
     return rows.map((r) => r.id);
   }
 
+  /** CONFIRMED bookings whose scheduled India start date and time have arrived. */
+  async findConfirmedDueToStart(
+    today: string,
+    nowMinutes: number,
+    limit: number,
+  ): Promise<Array<{ id: string }>> {
+    return this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT id
+      FROM bookings
+      WHERE status = 'CONFIRMED'
+        AND start_date IS NOT NULL
+        AND (
+          start_date < ${today}::date
+          OR (start_date = ${today}::date AND (engagement = 'LIVE_IN' OR from_minute <= ${nowMinutes}::int))
+        )
+      ORDER BY start_date ASC, from_minute ASC, id ASC
+      LIMIT ${limit}::int
+    `);
+  }
+
   /** Bookings that have waited in PENDING_PAYMENT since before `olderThan` (the status last changed then). */
   async findWaitingForPayment(
     olderThan: Date,

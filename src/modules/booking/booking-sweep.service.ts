@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { indiaNowMinutes, indiaToday } from '../../common/time/india';
 import { AppConfigService } from '../../config/app-config.service';
 import { AlertsService } from '../alerts/alerts.service';
 import { PermissionCode } from '../users/rbac.constants';
@@ -10,6 +11,7 @@ export interface BookingSweepRun {
   stuckPaymentAlerts: number;
   autoCancelled: number;
   reassigned: number;
+  autoStarted: number;
   failed: number;
 }
 
@@ -43,6 +45,7 @@ export class BookingSweepService {
       stuckPaymentAlerts: 0,
       autoCancelled: 0,
       reassigned: 0,
+      autoStarted: 0,
       failed: 0,
     };
     const ops = this.config.ops;
@@ -116,6 +119,23 @@ export class BookingSweepService {
         } catch (error) {
           run.failed++;
           this.logger.error(`Stuck-payment alert failed: ${(error as Error).message}`);
+        }
+      }
+    }
+    if (typeof this.repository.findConfirmedDueToStart === 'function') {
+      const now = new Date();
+      for (const item of await this.repository.findConfirmedDueToStart(
+        indiaToday(now),
+        indiaNowMinutes(now),
+        BATCH,
+      )) {
+        try {
+          if (await this.bookings.autoStartConfirmed(item.id, now)) {
+            run.autoStarted++;
+          }
+        } catch (error) {
+          run.failed++;
+          this.logger.error(`Auto-start failed: ${(error as Error).message}`);
         }
       }
     }

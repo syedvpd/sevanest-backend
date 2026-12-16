@@ -65,6 +65,13 @@ export class AttendanceService {
   ): Promise<AttendanceView> {
     const booking = await this.bookings.getSummary(bookingId).catch(() => null);
     if (!booking || booking.workerId !== workerId) throw this.bookingNotFound();
+    if (
+      booking.status === 'CONFIRMED' &&
+      typeof this.bookings.autoStartConfirmed === 'function' &&
+      (await this.bookings.autoStartConfirmed(booking.id))
+    ) {
+      booking.status = 'ACTIVE';
+    }
     return this.record(
       booking,
       { date: indiaToday(), status: dto.status, note: dto.note },
@@ -99,6 +106,14 @@ export class AttendanceService {
   ): Promise<AttendanceView> {
     const booking = await this.bookings.getSummary(bookingId).catch(() => null);
     if (!booking || booking.workerId !== workerId) throw this.bookingNotFound();
+    if (
+      kind === 'IN' &&
+      booking.status === 'CONFIRMED' &&
+      typeof this.bookings.autoStartConfirmed === 'function' &&
+      (await this.bookings.autoStartConfirmed(booking.id))
+    ) {
+      booking.status = 'ACTIVE';
+    }
     if (booking.status !== 'ACTIVE') {
       throw new DomainException(
         AttendanceErrorCode.BOOKING_NOT_ACTIVE,
