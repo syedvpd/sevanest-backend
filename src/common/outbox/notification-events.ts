@@ -70,6 +70,10 @@ export const NotificationEvent = {
   CHECK_SUBMITTED: 'CHECK_SUBMITTED',
   /** Admin: a new support ticket was created. */
   TICKET_CREATED: 'TICKET_CREATED',
+  /** Worker: emergency contact update request was approved. */
+  EMERGENCY_CONTACT_UPDATE_APPROVED: 'EMERGENCY_CONTACT_UPDATE_APPROVED',
+  /** Worker: emergency contact update request was rejected. */
+  EMERGENCY_CONTACT_UPDATE_REJECTED: 'EMERGENCY_CONTACT_UPDATE_REJECTED',
 } as const;
 
 export type NotificationEventCode = (typeof NotificationEvent)[keyof typeof NotificationEvent];
@@ -126,6 +130,8 @@ export const EVENT_PARAMS: Record<NotificationEventCode, readonly string[]> = {
   DOCUMENTS_SUBMITTED: ['workerId', 'checkType', 'checkId', 'submissionType'],
   CHECK_SUBMITTED: ['workerId', 'checkType', 'checkId'],
   TICKET_CREATED: ['ticketId'],
+  EMERGENCY_CONTACT_UPDATE_APPROVED: ['requestId', 'status'],
+  EMERGENCY_CONTACT_UPDATE_REJECTED: ['requestId', 'status', 'rejectionReason'],
 };
 
 export interface NotificationOutboxPayload {

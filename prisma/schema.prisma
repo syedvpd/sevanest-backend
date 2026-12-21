@@ -462,9 +462,10 @@ model WorkerProfile {
   profilePhotos        WorkerProfilePhoto[]
   shortlistedBy        CustomerShortlistItem[]
   references           WorkerReference[]
-  paymentReferences    WorkerPaymentReference[]
-  bankAccounts         WorkerBankAccount[]
-  wallet               WorkerWallet?
+  paymentReferences            WorkerPaymentReference[]
+  bankAccounts                 WorkerBankAccount[]
+  wallet                       WorkerWallet?
+  emergencyContactRequests     EmergencyContactUpdateRequest[]
 
   @@index([onboardingStatus, createdAt])
   @@index([onboardingStatus, activatedAt, verificationSignedOffAt])
@@ -1900,4 +1901,63 @@ model WorkerWithdrawal {
 
   @@index([workerId, status, createdAt])
   @@map("worker_withdrawals")
+}
+
+enum EmergencyContactUpdateRequestStatus {
+  SUBMITTED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+/// Worker-initiated emergency contact update request reviewed by Support Executive or overridden by Super Admin.
+model EmergencyContactUpdateRequest {
+  id                  String                              @id @default(uuid(7)) @db.Uuid
+  workerId            String                              @map("worker_id") @db.Uuid
+  contactName         String                              @map("contact_name")
+  contactMobile       String                              @map("contact_mobile")
+  contactRelationship String?                             @map("contact_relationship")
+  reason              String?
+  status              EmergencyContactUpdateRequestStatus @default(SUBMITTED)
+  reviewerUserId      String?                             @map("reviewer_user_id") @db.Uuid
+  reviewStartedAt     DateTime?                           @map("review_started_at") @db.Timestamptz(6)
+  remarks             String?
+  rejectionReason     String?                             @map("rejection_reason")
+  decisionByUserId    String?                             @map("decision_by_user_id") @db.Uuid
+  decidedAt           DateTime?                           @map("decided_at") @db.Timestamptz(6)
+  completedAt         DateTime?                           @map("completed_at") @db.Timestamptz(6)
+  isEscalated         Boolean                             @default(false) @map("is_escalated")
+  escalatedAt         DateTime?                           @map("escalated_at") @db.Timestamptz(6)
+  escalatedReason     String?                             @map("escalated_reason")
+  overriddenByUserId  String?                             @map("overridden_by_user_id") @db.Uuid
+  overrideReason      String?                             @map("override_reason")
+  overriddenAt        DateTime?                           @map("overridden_at") @db.Timestamptz(6)
+  createdAt           DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  worker WorkerProfile                        @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  events EmergencyContactUpdateRequestEvent[]
+
+  @@index([workerId, status])
+  @@index([status, createdAt])
+  @@index([isEscalated, status])
+  @@map("emergency_contact_update_requests")
+}
+
+model EmergencyContactUpdateRequestEvent {
+  id          String                               @id @default(uuid(7)) @db.Uuid
+  requestId   String                               @map("request_id") @db.Uuid
+  action      String
+  fromStatus  EmergencyContactUpdateRequestStatus? @map("from_status")
+  toStatus    EmergencyContactUpdateRequestStatus  @map("to_status")
+  actorUserId String                               @map("actor_user_id") @db.Uuid
+  actorRole   String?                              @map("actor_role")
+  remarks     String?
+  createdAt   DateTime                             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  request EmergencyContactUpdateRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+  @@map("emergency_contact_update_request_events")
 }

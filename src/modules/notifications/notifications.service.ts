@@ -110,6 +110,8 @@ const ENTITY_ROUTES: Record<string, { param: string; type: string }> = {
   VERIFICATION_RECHECK_REQUESTED: { param: 'checkId', type: 'verification' },
   RECHECK_DUE: { param: 'workerId', type: 'verification' },
   TICKET_CREATED: { param: 'ticketId', type: 'ticket' },
+  EMERGENCY_CONTACT_UPDATE_APPROVED: { param: 'requestId', type: 'emergency-contact-request' },
+  EMERGENCY_CONTACT_UPDATE_REJECTED: { param: 'requestId', type: 'emergency-contact-request' },
 };
 
 /** Where a tap on an inbox item or a push should lead, from the event and the ids in its parameters (deep link). */

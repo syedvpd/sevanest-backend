@@ -211,6 +211,16 @@ export const DEFAULT_IN_APP_TEMPLATES: ReadonlyArray<{
     title: 'New support ticket',
     body: 'A new support ticket was opened.',
   },
+  {
+    event: 'EMERGENCY_CONTACT_UPDATE_APPROVED',
+    title: 'Emergency contact updated',
+    body: 'Your emergency contact update request has been approved and applied to your profile.',
+  },
+  {
+    event: 'EMERGENCY_CONTACT_UPDATE_REJECTED',
+    title: 'Emergency contact update rejected',
+    body: 'Your emergency contact update request was rejected. Reason: {{rejectionReason}}',
+  },
 ];
 
 /**
@@ -322,5 +332,15 @@ export const DEFAULT_PUSH_TEMPLATES: ReadonlyArray<{
     event: 'WORKER_ACTIVATED',
     title: 'You are live',
     body: 'Your SevaNest account is active. You can now discover and accept domestic work opportunities!',
+  },
+  {
+    event: 'EMERGENCY_CONTACT_UPDATE_APPROVED',
+    title: 'Emergency contact updated',
+    body: 'Your emergency contact update request has been approved and applied to your profile.',
+  },
+  {
+    event: 'EMERGENCY_CONTACT_UPDATE_REJECTED',
+    title: 'Emergency contact update rejected',
+    body: 'Your emergency contact update request was rejected. Reason: {{rejectionReason}}',
   },
 ];

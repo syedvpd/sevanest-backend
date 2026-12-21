@@ -64,6 +64,7 @@ import { ServiceCategoriesModule } from './modules/service-categories/service-ca
 import { UsersModule } from './modules/users/users.module';
 import { WorkersModule } from './modules/workers/workers.module';
 import { WalletModule } from './modules/wallet/wallet.module';
+import { EmergencyContactRequestsModule } from './modules/emergency-contact-requests/emergency-contact-requests.module';
 
 /**
  * EMBEDDED_WORKERS=true runs the background loops (notification delivery, payment recovery, re-check reminders) INSIDE the API
@@ -138,6 +139,7 @@ const embeddedWorkers =
     CustomersModule,
     ServiceCategoriesModule,
     WorkersModule,
+    EmergencyContactRequestsModule,
     AvailabilityModule,
     VerificationModule,
     SearchModule,

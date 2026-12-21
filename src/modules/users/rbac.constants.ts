@@ -43,6 +43,8 @@ export const PermissionCode = {
   WORKER_REVEAL_EMERGENCY_CONTACT: 'worker.reveal_emergency_contact',
   /** BUG-64: update a worker's emergency contact after support verification (audited). */
   WORKER_EMERGENCY_CONTACT_UPDATE: 'worker.emergency_contact.update',
+  /** Super Admin only: override an emergency contact update request decision. */
+  WORKER_EMERGENCY_CONTACT_OVERRIDE: 'worker.emergency_contact.override',
   CATEGORY_MANAGE: 'category.manage',
   AREA_MANAGE: 'area.manage',
   VERIFICATION_REVIEW: 'verification.review',
@@ -129,6 +131,11 @@ export const PERMISSION_CATALOG: ReadonlyArray<{
   {
     code: PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE,
     description: 'Update a worker emergency contact after support verification (audited)',
+  },
+  {
+    code: PermissionCode.WORKER_EMERGENCY_CONTACT_OVERRIDE,
+    description:
+      'Override an emergency contact update request decision with justification (Super Admin only)',
   },
   {
     code: PermissionCode.VERIFICATION_SIGNOFF,
