@@ -35,6 +35,44 @@ const ENGAGEMENT = ENGAGEMENTS;
 export const DAYS_OF_WEEK = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
 
+const DAY_ALIASES: Readonly<Record<string, DayOfWeek>> = {
+  MON: 'MON',
+  MONDAY: 'MON',
+  TUE: 'TUE',
+  TUES: 'TUE',
+  TUESDAY: 'TUE',
+  WED: 'WED',
+  WEDNESDAY: 'WED',
+  THU: 'THU',
+  THUR: 'THU',
+  THURS: 'THU',
+  THURSDAY: 'THU',
+  FRI: 'FRI',
+  FRIDAY: 'FRI',
+  SAT: 'SAT',
+  SATURDAY: 'SAT',
+  SUN: 'SUN',
+  SUNDAY: 'SUN',
+};
+
+export function normalizeAvailableDays({ value }: { value: unknown }): unknown {
+  if (value === undefined || value === null) return undefined;
+  const raw: unknown[] = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split(',')
+      : [value];
+  const normalized = raw
+    .map((item): unknown => {
+      if (typeof item !== 'string') return item;
+      const upper = item.trim().toUpperCase();
+      if (!upper) return '';
+      return DAY_ALIASES[upper] ?? upper;
+    })
+    .filter((item) => item !== '');
+  return Array.from(new Set(normalized));
+}
+
 export const SHIFT_PREFERENCES = ['MORNING', 'AFTERNOON', 'EVENING', 'NIGHT', 'FLEXIBLE'] as const;
 export type ShiftPreference = (typeof SHIFT_PREFERENCES)[number];
 
@@ -145,16 +183,17 @@ export class UpdateAvailabilityDto {
   categoryPreferences?: CategoryPreferenceDto[];
 
   @ApiPropertyOptional({
-    enum: DAYS_OF_WEEK,
     isArray: true,
+    type: String,
+    example: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
     description:
-      'Top-level available working days applied to the active arrangement(s) when arrangements[] is not sent.',
+      'Top-level available working days applied to the active arrangement(s) when arrangements[] is not sent. Case-insensitive; accepts abbreviations, full day names, or comma-separated values.',
   })
   @IsOptional()
+  @Transform(normalizeAvailableDays)
   @IsArray()
-  @ArrayUnique()
-  @IsIn(DAYS_OF_WEEK, { each: true })
-  availableDays?: DayOfWeek[];
+  @IsString({ each: true })
+  availableDays?: string[];
 
   @ApiPropertyOptional({
     nullable: true,
@@ -195,16 +234,17 @@ export class WorkArrangementDto {
   chargePeriod?: ChargePeriod | null;
 
   @ApiPropertyOptional({
-    enum: DAYS_OF_WEEK,
     isArray: true,
-    description: 'Applicable days (not required for LIVE_IN).',
+    type: String,
+    example: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+    description:
+      'Applicable days (not required for LIVE_IN). Case-insensitive; accepts abbreviations, full day names, or comma-separated values.',
   })
   @IsOptional()
+  @Transform(normalizeAvailableDays)
   @IsArray()
-  @ArrayMaxSize(7)
-  @ArrayUnique()
-  @IsIn(DAYS_OF_WEEK, { each: true })
-  availableDays?: DayOfWeek[];
+  @IsString({ each: true })
+  availableDays?: string[];
 
   @ApiPropertyOptional({
     nullable: true,

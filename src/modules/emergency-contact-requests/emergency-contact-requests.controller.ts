@@ -10,12 +10,12 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CurrentUser, Permissions, Roles } from '../../common/decorators/auth.decorators';
+import { CurrentUser, Permissions } from '../../common/decorators/auth.decorators';
 import type { AuthenticatedUser } from '../../common/decorators/auth.decorators';
 import { RequireUserType } from '../../common/decorators/user-type.decorator';
 import { PageQueryDto, type Page } from '../../common/pagination/pagination';
 import { ApiModelResponse, ApiPageResponse } from '../../common/swagger/api-responses';
-import { AdminRoleCode, PermissionCode } from '../users/rbac.constants';
+import { PermissionCode } from '../users/rbac.constants';
 import { UsersService } from '../users/users.service';
 import {
   AddEmergencyContactRequestRemarkDto,
@@ -165,7 +165,6 @@ export class AdminEmergencyContactRequestsController {
   @Post(':requestId/override')
   @HttpCode(HttpStatus.OK)
   @ApiModelResponse(AdminEmergencyContactUpdateRequestDetail)
-  @Roles(AdminRoleCode.SUPER_ADMIN)
   @Permissions(PermissionCode.WORKER_EMERGENCY_CONTACT_OVERRIDE)
   @ApiOperation({
     summary: 'Super Admin override to approve or reject a request with mandatory justification',

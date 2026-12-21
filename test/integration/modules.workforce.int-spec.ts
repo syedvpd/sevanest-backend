@@ -80,6 +80,7 @@ describe('Module boundaries (static)', () => {
       // History composes Booking (finished bookings) and Payment (money held) for the customer History screen; nothing depends on it.
       history: ['booking', 'payment', 'users'],
       'admin-profile': ['users'],
+      'emergency-contact-requests': ['users', 'workers'],
       // Existing modules gained leaf dependencies.
     };
     allowed.booking = [
@@ -191,7 +192,11 @@ describe('Module boundaries (static)', () => {
           !v.startsWith('modules\\notifications\\notifications.repository') &&
           !v.startsWith('modules/notifications/notifications.repository') &&
           !v.startsWith('modules\\wallet\\wallet.repository') &&
-          !v.startsWith('modules/wallet/wallet.repository'),
+          !v.startsWith('modules/wallet/wallet.repository') &&
+          !v.startsWith(
+            'modules\\emergency-contact-requests\\emergency-contact-requests.repository',
+          ) &&
+          !v.startsWith('modules/emergency-contact-requests/emergency-contact-requests.repository'),
       ),
     ).toEqual([]);
   });
