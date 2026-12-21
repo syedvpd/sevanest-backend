@@ -80,11 +80,19 @@ describe('Worker emergency contact reveal role authorization (integration)', () 
 
     const verifierRes = await reveal(verificationExec, worker.workerId, reason);
     expect(verifierRes.status).toBe(200);
-    expect(verifierRes.body).toEqual({ name: 'Lakshmi Devi', mobile: '+919876543210' });
+    expect(verifierRes.body).toEqual({
+      name: 'Lakshmi Devi',
+      mobile: '+919876543210',
+      relationship: null,
+    });
 
     const superRes = await reveal(superAdmin, worker.workerId, reason);
     expect(superRes.status).toBe(200);
-    expect(superRes.body).toEqual({ name: 'Lakshmi Devi', mobile: '+919876543210' });
+    expect(superRes.body).toEqual({
+      name: 'Lakshmi Devi',
+      mobile: '+919876543210',
+      relationship: null,
+    });
 
     const logs = await api.prisma.auditLog.findMany({
       where: { entityId: worker.workerId, action: 'worker.emergency_contact_reveal' },

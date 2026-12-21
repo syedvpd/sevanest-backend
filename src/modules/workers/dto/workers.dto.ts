@@ -79,6 +79,18 @@ export class EmergencyContactDto {
   @ApiProperty({ example: '9876543210' })
   @IsIndianMobile()
   mobile!: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 60,
+    example: 'Spouse',
+    description: 'Relationship to the worker (e.g. Spouse, Parent, Sibling).',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  relationship?: string | null;
 }
 
 export class UpdateEmergencyContactDto extends EmergencyContactDto {
@@ -104,6 +116,18 @@ export class PreviousEmployerDto {
   @ApiProperty({ example: '9876543210' })
   @IsIndianMobile()
   mobile!: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 60,
+    example: 'Spouse',
+    description: 'Relationship to the worker (e.g. Spouse, Parent, Sibling).',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  relationship?: string | null;
 }
 
 export class WorkerReferenceDto {
@@ -501,7 +525,15 @@ export class CriminalDeclarationView {
 }
 
 export class WorkerAddressResponse extends WorkerAddressDto {}
-export class EmergencyContactResponse extends EmergencyContactDto {}
+export class EmergencyContactResponse extends EmergencyContactDto {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: 'Spouse',
+    description: 'Relationship to the worker, or null when not provided.',
+  })
+  declare relationship: string | null;
+}
 export class PreviousEmployerResponse extends PreviousEmployerDto {}
 
 export class WorkerCategoryPreferenceView {
@@ -684,4 +716,11 @@ export class RevealedEmergencyContact {
     description: 'Submitted emergency contact mobile number.',
   })
   mobile!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: 'Spouse',
+    description: 'Submitted relationship to the worker, or null when not provided.',
+  })
+  relationship!: string | null;
 }

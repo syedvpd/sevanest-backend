@@ -204,6 +204,7 @@ describe('Workers API (integration)', () => {
       expect(step1.body.emergencyContact).toEqual({
         name: 'Lakshmi Devi',
         mobile: '+919876543210',
+        relationship: null,
       });
 
       const step2 = await as(worker).patch('/api/v1/workers/me', {

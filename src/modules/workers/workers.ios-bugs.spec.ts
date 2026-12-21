@@ -40,7 +40,7 @@ describe('Worker iOS Bugs — Address, Per-Service Experience, Profile & Email (
     expectedSalary: 20000,
     preferredLanguage: 'hi',
     address: { line: '12 Main Rd', area: 'Madhapur', city: 'Hyderabad', pincode: '500081' },
-    emergencyContact: { name: 'Sita Devi', mobile: '+919876543210' },
+    emergencyContact: { name: 'Sita Devi', mobile: '+919876543210', relationship: null },
     previousEmployer: null,
     hasProfilePhoto: false,
     criminalDeclaration: null,

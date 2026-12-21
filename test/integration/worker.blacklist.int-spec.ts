@@ -224,7 +224,11 @@ describe('Worker blacklist and emergency contact reveal (integration)', () => {
       ).toBe(0);
 
       const shown = await as(api, revealer).post(url, { reason }).expect(200);
-      expect(shown.body).toEqual({ name: 'Lakshmi Devi', mobile: '+919876543210' });
+      expect(shown.body).toEqual({
+        name: 'Lakshmi Devi',
+        mobile: '+919876543210',
+        relationship: null,
+      });
       await as(api, revealer).post(url, { reason }).expect(200);
       const rows = await api.prisma.auditLog.findMany({
         where: { entityId: worker.workerId, action: 'worker.emergency_contact_reveal' },
@@ -235,7 +239,11 @@ describe('Worker blacklist and emergency contact reveal (integration)', () => {
 
       // the worker still sees their own contact; the customer-facing worker card has none
       const own = await as(api, worker).get('/api/v1/workers/me').expect(200);
-      expect(own.body.emergencyContact).toEqual({ name: 'Lakshmi Devi', mobile: '+919876543210' });
+      expect(own.body.emergencyContact).toEqual({
+        name: 'Lakshmi Devi',
+        mobile: '+919876543210',
+        relationship: null,
+      });
       const card = await as(api, customer)
         .get(`/api/v1/search/workers/${worker.workerId}`)
         .expect(200);

@@ -85,6 +85,7 @@ export const VerificationErrorCode = {
   DOCUMENT_MALWARE_DETECTED: 'DOCUMENT_MALWARE_DETECTED',
   DOCUMENT_INTEGRITY_FAILED: 'DOCUMENT_INTEGRITY_FAILED',
   TOO_MANY_DOCUMENTS: 'TOO_MANY_DOCUMENTS',
+  CHECK_NOT_APPLICABLE: 'CHECK_NOT_APPLICABLE',
   CHECK_NOT_EDITABLE: 'CHECK_NOT_EDITABLE',
   CHECK_INCOMPLETE: 'CHECK_INCOMPLETE',
   CHECK_ALREADY_APPROVED: 'CHECK_ALREADY_APPROVED',
@@ -218,6 +219,7 @@ export class VerificationService {
     dto: RequestDocumentUploadDto,
   ): Promise<DocumentUploadResponse> {
     const ref = await this.requireSubmittedWorker(userId);
+    await this.assertApplicable(ref.workerId, checkType);
     const limits = this.config.verificationDocuments;
     if (!limits.contentTypes.includes(dto.contentType)) {
       throw new DomainException(
@@ -390,6 +392,7 @@ export class VerificationService {
     details: DocumentDetailsDto = {},
   ): Promise<WorkerVerificationResponse> {
     const ref = await this.requireSubmittedWorker(userId);
+    await this.assertApplicable(ref.workerId, checkType);
     const evidence = await this.workers.getVerificationEvidence(ref.workerId);
     await this.repository.transaction(async (tx) => {
       const draft = await this.repository.ensureCheck(ref.workerId, checkType, tx);
@@ -729,13 +732,20 @@ export class VerificationService {
       action: 'verification.start_review',
       from: ['SUBMITTED', 'IN_REVIEW'],
       to: 'IN_REVIEW',
-      preflight: (check) => {
+      preflight: async (check, tx) => {
         if (check.status !== 'IN_REVIEW') return 'proceed';
         if (check.reviewerUserId === admin.userId) return 'skip';
         if (check.reviewerUserId !== null) {
           throw new DomainException(
             VerificationErrorCode.CHECK_ALREADY_ASSIGNED,
             'This check is already assigned to another reviewer',
+            HttpStatus.CONFLICT,
+          );
+        }
+        if (await this.repository.hasOpenRecheckRequest(check.id, tx)) {
+          throw new DomainException(
+            VerificationErrorCode.INVALID_TRANSITION,
+            'Worker replacement document upload is still pending before review can be claimed',
             HttpStatus.CONFLICT,
           );
         }
@@ -1479,6 +1489,7 @@ export class VerificationService {
           HttpStatus.NOT_FOUND,
         );
       }
+      await this.assertApplicable(check.workerId, check.checkType);
       if (!rule.from.includes(check.status)) {
         throw new DomainException(
           VerificationErrorCode.INVALID_TRANSITION,
@@ -1716,6 +1727,19 @@ export class VerificationService {
     return ref;
   }
 
+  private async assertApplicable(workerId: string, checkType: CheckType): Promise<void> {
+    if (checkType !== 'LICENSE') return;
+    const baseRequired = await this.repository.getRequirements();
+    const required = await this.effectiveRequirementsForWorker(workerId, baseRequired);
+    if (!required.includes(checkType)) {
+      throw new DomainException(
+        VerificationErrorCode.CHECK_NOT_APPLICABLE,
+        `Check ${checkType} is not applicable to this worker's service categories`,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    }
+  }
+
   private assertApplicationNotRejected(
     rejection: { rejectedAt: Date; reason: string } | null | undefined,
   ): void {
@@ -1790,10 +1814,14 @@ export class VerificationService {
     events: EventRecord[],
   ): CheckView[] {
     const byType = new Map(checks.map((c) => [c.checkType, c]));
-    const latest = new Map(events.map((event) => [event.checkId, event]));
+    const eventsByCheck = new Map<string, EventRecord[]>();
+    for (const event of events) {
+      eventsByCheck.set(event.checkId, [...(eventsByCheck.get(event.checkId) ?? []), event]);
+    }
     return CHECK_TYPES.map((checkType) => {
       const check = byType.get(checkType);
-      const event = check && latest.get(check.id);
+      const checkEvents = check ? (eventsByCheck.get(check.id) ?? []) : [];
+      const event = checkEvents.length ? checkEvents[checkEvents.length - 1] : undefined;
       const requestedAt =
         check?.status === 'IN_REVIEW' &&
         !check.reviewerUserId &&
@@ -1802,6 +1830,20 @@ export class VerificationService {
           ? event.createdAt
           : null;
       const code = check?.status === 'REJECTED' ? (check.rejectionCode ?? null) : null;
+      const checkDocuments = check ? documents.filter((d) => d.checkId === check.id) : [];
+      const availableSubmitted = checkDocuments.filter(
+        (d) => d.status === 'UPLOADED' && !d.purgedAt && d.submittedAt !== null,
+      );
+      const availablePending = checkDocuments.filter(
+        (d) => d.status === 'UPLOADED' && !d.purgedAt && d.submittedAt === null,
+      );
+      const currentDoc = availableSubmitted.length
+        ? this.documentView(availableSubmitted[availableSubmitted.length - 1])
+        : null;
+      const replacementDoc =
+        requestedAt !== null && availablePending.length
+          ? this.documentView(availablePending[availablePending.length - 1])
+          : null;
       return {
         checkType,
         checkId: check?.id ?? null,
@@ -1823,9 +1865,13 @@ export class VerificationService {
         maskedDocumentNumber: check?.maskedDocumentNumber ?? null,
         documentExpiresOn: check?.documentExpiresOn ?? null,
         recheckAt: check?.recheckAt ?? null,
-        documents: check
-          ? documents.filter((d) => d.checkId === check.id).map((d) => this.documentView(d))
-          : [],
+        submissionCount: checkEvents.filter((e) => e.toStatus === 'SUBMITTED').length,
+        rejectionCount: checkEvents.filter((e) => e.toStatus === 'REJECTED').length,
+        claimedAt: check?.claimedAt ?? null,
+        claimedBy: check?.reviewerUserId ?? null,
+        currentDocument: currentDoc,
+        replacementDocument: replacementDoc,
+        documents: checkDocuments.map((d) => this.documentView(d)),
       };
     });
   }
@@ -1852,10 +1898,9 @@ export class VerificationService {
       this.workers.requireRefById(workerId),
     ]);
     const required = await this.effectiveRequirementsForWorker(workerId, baseRequired);
-    const pending = checks.filter((c) => c.status === 'IN_REVIEW' && !c.reviewerUserId);
     const [documents, events] = await Promise.all([
       this.repository.listDocuments(checks.map((c) => c.id)),
-      pending.length ? this.repository.listEvents(pending.map((c) => c.id)) : [],
+      checks.length ? this.repository.listEvents(checks.map((c) => c.id)) : [],
     ]);
     const level = this.levelOf(required, checks, today);
     return {

@@ -408,6 +408,7 @@ model WorkerProfile {
   addressPincode                String?                @map("address_pincode")
   emergencyContactName          String?                @map("emergency_contact_name")
   emergencyContactMobile        String?                @map("emergency_contact_mobile")
+  emergencyContactRelationship  String?                @map("emergency_contact_relationship")
   previousEmployerName          String?                @map("previous_employer_name")
   previousEmployerMobile        String?                @map("previous_employer_mobile")
   profilePhotoRef               String?                @map("profile_photo_ref")

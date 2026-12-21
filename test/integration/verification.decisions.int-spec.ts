@@ -440,7 +440,7 @@ describe('Verification decisions: reasons, ownership, release, notes, SLA, sign-
     });
 
     it('lets the worker send the number and validity when submitting, and never keeps the full number', async () => {
-      const w = await worker();
+      const w = await onboardWorker(api, { areaIds: [areaId], categoryCodes: ['DRIVER'] });
       await uploadDocument(api, w, 'LICENSE');
       const bad = await as(api, w).post(`${V}/checks/LICENSE/submit`, { documentNumber: '1' });
       expect(bad.status).toBe(400);

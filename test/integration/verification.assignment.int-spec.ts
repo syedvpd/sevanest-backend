@@ -117,6 +117,9 @@ describe('Verification assignment and queue contract (integration)', () => {
       const queue = await as(api, reviewerA).get(`${A}/queue?assignedTo=me&limit=100`).expect(200);
       expect(queue.body.data.some((i: { checkId: string }) => i.checkId === checkId)).toBe(false);
 
+      await as(api, worker)
+        .post('/api/v1/workers/me/verification/checks/EMERGENCY_CONTACT/submit')
+        .expect(200);
       await as(api, reviewerB).post(`${A}/checks/${checkId}/start-review`).expect(200);
       expect((await rowOf(checkId)).reviewerUserId).toBe(reviewerB.userId);
       const audit = await api.prisma.auditLog.findFirst({

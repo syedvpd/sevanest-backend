@@ -746,7 +746,7 @@ export class WorkersService {
     workerId: string,
     reason: string | undefined,
     actor: Actor & { userId: string },
-  ): Promise<{ name: string; mobile: string }> {
+  ): Promise<{ name: string; mobile: string; relationship: string | null }> {
     if (!reason || reason.length < 5) {
       throw new DomainException(
         WorkersErrorCode.REASON_REQUIRED,
@@ -896,6 +896,9 @@ export class WorkersService {
         {
           emergencyContactName: dto.name,
           emergencyContactMobile: dto.mobile,
+          ...(dto.relationship !== undefined
+            ? { emergencyContactRelationship: dto.relationship ?? null }
+            : {}),
         },
         tx,
       );
@@ -1258,6 +1261,9 @@ function scalarUpdate(dto: UpdateWorkerProfileDto): ProfileScalarUpdate {
   if (dto.emergencyContact) {
     data.emergencyContactName = dto.emergencyContact.name;
     data.emergencyContactMobile = dto.emergencyContact.mobile;
+    if (dto.emergencyContact.relationship !== undefined) {
+      data.emergencyContactRelationship = dto.emergencyContact.relationship ?? null;
+    }
   }
   if (dto.previousEmployer !== undefined) {
     data.previousEmployerName = dto.previousEmployer?.name ?? null;

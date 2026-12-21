@@ -273,4 +273,117 @@ describe('Verification Executive Bugs 001-042 (integration)', () => {
       second.body.checks.find((c: { checkType: string }) => c.checkType === 'ADDRESS')?.status,
     ).toBe('APPROVED');
   });
+
+  it('Issue 1: blocks premature start-review during open recheck, tracks replacementDocument and counts', async () => {
+    const w = await onboardWorker(api, { areaIds: [areaId], categoryCodes: ['HOUSE_MAID'] });
+    await approveCheck(api, admin, w, 'IDENTITY');
+    const checkId = await checkIdOf(api, admin, w.workerId, 'IDENTITY');
+
+    await as(api, exec)
+      .post(`${A}/checks/${checkId}/recheck`, { remarks: 'Upload clearer ID' })
+      .expect(200);
+
+    // Admin cannot prematurely claim while worker replacement upload is pending
+    const earlyClaim = await as(api, exec).post(`${A}/checks/${checkId}/start-review`).expect(409);
+    expect(earlyClaim.body.code).toBe('INVALID_TRANSITION');
+
+    // Worker uploads replacement document without submitting yet -> replacementDocument populated
+    await uploadDocument(api, w, 'IDENTITY');
+    const beforeSubmit = await as(api, exec).get(`${W}/${w.workerId}/verification`).expect(200);
+    const pendingCheck = beforeSubmit.body.checks.find(
+      (c: { checkType: string }) => c.checkType === 'IDENTITY',
+    );
+    expect(pendingCheck.isRecheckRequested).toBe(true);
+    expect(pendingCheck.submissionCount).toBe(1);
+    expect(pendingCheck.rejectionCount).toBe(0);
+    expect(pendingCheck.claimedAt).toBeNull();
+    expect(pendingCheck.claimedBy).toBeNull();
+    expect(pendingCheck.currentDocument).not.toBeNull();
+    expect(pendingCheck.replacementDocument).not.toBeNull();
+    expect(pendingCheck.replacementDocument.id).not.toBe(pendingCheck.currentDocument.id);
+
+    // Worker submits replacement -> admin can now claim and approve
+    await as(api, w).post(`${V}/checks/IDENTITY/submit`).expect(200);
+    const claimed = await as(api, exec).post(`${A}/checks/${checkId}/start-review`).expect(200);
+    const claimedCheck = claimed.body.checks.find(
+      (c: { checkType: string }) => c.checkType === 'IDENTITY',
+    );
+    expect(claimedCheck.isRecheckRequested).toBe(false);
+    expect(claimedCheck.submissionCount).toBe(2);
+    expect(claimedCheck.claimedBy).toBe(exec.userId);
+    expect(claimedCheck.claimedAt).not.toBeNull();
+    expect(claimedCheck.replacementDocument).toBeNull();
+
+    await as(api, exec)
+      .post(`${A}/checks/${checkId}/approve`, { remarks: 'Replacement approved' })
+      .expect(200);
+  });
+
+  it('Issues 2 & 3: enforces role-based KYC applicability on worker upload/submit and admin view', async () => {
+    const nonDriver = await onboardWorker(api, {
+      areaIds: [areaId],
+      categoryCodes: ['HOUSE_MAID'],
+    });
+    const nonDriverRes = await as(api, exec)
+      .get(`${W}/${nonDriver.workerId}/verification`)
+      .expect(200);
+    const nonDriverLicense = nonDriverRes.body.checks.find(
+      (c: { checkType: string }) => c.checkType === 'LICENSE',
+    );
+    expect(nonDriverLicense.applicability).toBe('NOT_APPLICABLE');
+    expect(nonDriverLicense.required).toBe(false);
+
+    const uploadBlocked = await as(api, nonDriver)
+      .post(`${V}/checks/LICENSE/documents`, {
+        contentType: 'image/jpeg',
+        sizeBytes: 1024,
+      })
+      .expect(422);
+    expect(uploadBlocked.body.code).toBe('CHECK_NOT_APPLICABLE');
+
+    const submitBlocked = await as(api, nonDriver).post(`${V}/checks/LICENSE/submit`).expect(422);
+    expect(submitBlocked.body.code).toBe('CHECK_NOT_APPLICABLE');
+
+    const driver = await onboardWorker(api, { areaIds: [areaId], categoryCodes: ['DRIVER'] });
+    const driverRes = await as(api, exec).get(`${W}/${driver.workerId}/verification`).expect(200);
+    const driverLicense = driverRes.body.checks.find(
+      (c: { checkType: string }) => c.checkType === 'LICENSE',
+    );
+    expect(driverLicense.applicability).toBe('REQUIRED');
+    expect(driverLicense.required).toBe(true);
+  });
+
+  it('Issue 4: persists and reveals emergency contact relationship separately from previous employer', async () => {
+    const w = await onboardWorker(api, { areaIds: [areaId], categoryCodes: ['HOUSE_MAID'] });
+    await as(api, w)
+      .patch('/api/v1/workers/me', {
+        emergencyContact: {
+          name: 'Sita Devi',
+          mobile: '9876500001',
+          relationship: 'Sister',
+        },
+        previousEmployer: {
+          name: 'Rohan Mehta',
+          mobile: '9876500002',
+          durationMonths: 12,
+        },
+      })
+      .expect(200);
+
+    const revealed = await as(api, exec)
+      .post(`${W}/${w.workerId}/emergency-contact/reveal`, {
+        reason: 'Verify emergency contact relationship',
+      })
+      .expect(200);
+    expect(revealed.body).toEqual({
+      name: 'Sita Devi',
+      mobile: '+919876500001',
+      relationship: 'Sister',
+    });
+
+    const detail = await as(api, exec).get(`${W}/${w.workerId}`).expect(200);
+    expect(detail.body.hasEmergencyContact).toBe(true);
+    expect(detail.body.emergencyContact).toBeNull();
+    expect(detail.body.previousEmployer.name).toBe('Rohan Mehta');
+  });
 });

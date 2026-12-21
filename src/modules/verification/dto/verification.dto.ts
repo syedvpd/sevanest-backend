@@ -336,6 +336,34 @@ export class CheckView {
   })
   remarks!: string | null;
   @ApiProperty({ nullable: true, example: '2027-10-09', type: String }) recheckAt!: string | null;
+  @ApiProperty({ description: 'Number of times this check has been submitted for review.' })
+  submissionCount!: number;
+  @ApiProperty({ description: 'Number of times this check has been rejected.' })
+  rejectionCount!: number;
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description: 'When the check was claimed for review.',
+  })
+  claimedAt!: Date | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'User id of the reviewer currently claiming this check.',
+  })
+  claimedBy!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: DocumentView,
+    description: 'Latest submitted and available document for this check.',
+  })
+  currentDocument!: DocumentView | null;
+  @ApiProperty({
+    nullable: true,
+    type: DocumentView,
+    description: 'Pending replacement document uploaded during an open re-verification request.',
+  })
+  replacementDocument!: DocumentView | null;
   @ApiProperty({ type: [DocumentView] }) documents!: DocumentView[];
 }
 
@@ -510,7 +538,6 @@ export class AdminCheckView extends CheckView {
   @ApiProperty({ type: [AdminDocumentView] }) declare documents: AdminDocumentView[];
   @ApiProperty({ type: String }) declare checkId: string;
   @ApiProperty({ nullable: true, type: String }) reviewerUserId!: string | null;
-  @ApiProperty({ nullable: true, type: Date }) claimedAt!: Date | null;
   @ApiProperty({ type: [EventView], description: 'Full history, oldest first.' })
   history!: EventView[];
 }

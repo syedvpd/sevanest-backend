@@ -316,18 +316,15 @@ describe('Verification API (integration)', () => {
   describe('worker: submitting a check', () => {
     it('needs a document for identity, address and police checks (422 CHECK_INCOMPLETE)', async () => {
       const worker = await submittedWorker();
-      for (const type of [
-        'IDENTITY',
-        'ADDRESS',
-        'POLICE_VERIFICATION',
-        'SKILL_CERTIFICATE',
-        'LICENSE',
-      ]) {
+      for (const type of ['IDENTITY', 'ADDRESS', 'POLICE_VERIFICATION', 'SKILL_CERTIFICATE']) {
         const res = await as(api, worker).post(`${V}/checks/${type}/submit`);
         expect(res.status).toBe(422);
         expect(res.body.code).toBe('CHECK_INCOMPLETE');
         expect(res.body.details[0].messages).toEqual(['document']);
       }
+      const licenseRes = await as(api, worker).post(`${V}/checks/LICENSE/submit`);
+      expect(licenseRes.status).toBe(422);
+      expect(licenseRes.body.code).toBe('CHECK_NOT_APPLICABLE');
       // A document that was requested but never uploaded does not count.
       await as(api, worker).post(`${V}/checks/IDENTITY/documents`, {
         contentType: 'application/pdf',

@@ -33,6 +33,7 @@ const PROFILE_SELECT = {
   addressPincode: true,
   emergencyContactName: true,
   emergencyContactMobile: true,
+  emergencyContactRelationship: true,
   previousEmployerName: true,
   previousEmployerMobile: true,
   profilePhotoRef: true,
@@ -71,7 +72,7 @@ export interface WorkerRecord {
   expectedSalary: number | null;
   preferredLanguage: string | null;
   address: { line: string; area: string; city: string; pincode: string } | null;
-  emergencyContact: { name: string; mobile: string } | null;
+  emergencyContact: { name: string; mobile: string; relationship: string | null } | null;
   previousEmployer: { name: string; mobile: string } | null;
   hasProfilePhoto: boolean;
   criminalDeclaration: {
@@ -136,7 +137,11 @@ function toRecord(row: ProfileRow): WorkerRecord {
     emergencyContact:
       row.emergencyContactName === null
         ? null
-        : { name: row.emergencyContactName, mobile: row.emergencyContactMobile! },
+        : {
+            name: row.emergencyContactName,
+            mobile: row.emergencyContactMobile!,
+            relationship: row.emergencyContactRelationship ?? null,
+          },
     previousEmployer:
       row.previousEmployerName === null
         ? null
@@ -206,6 +211,7 @@ export type ProfileScalarUpdate = Partial<
     | 'addressLongitude'
     | 'emergencyContactName'
     | 'emergencyContactMobile'
+    | 'emergencyContactRelationship'
     | 'previousEmployerName'
     | 'previousEmployerMobile'
     | 'criminalRecordDeclared'
