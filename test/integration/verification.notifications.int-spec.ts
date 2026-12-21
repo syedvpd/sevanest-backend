@@ -149,7 +149,9 @@ describe('Verification notification generation and document re-verification', ()
     'SKILL_CERTIFICATE',
     'PREVIOUS_EMPLOYMENT',
   ])('notifies only after actual newly confirmed %s documents are submitted', async (type) => {
-    const w = await subject();
+    const w = await (type === 'LICENSE'
+      ? onboardWorker(api, { areaIds: [areaId], categoryCodes: ['DRIVER'] })
+      : subject());
     await uploadDocument(api, w, type);
     await as(api, w).post(`${V}/checks/${type}/submit`).expect(200);
     await as(api, w).post(`${V}/checks/${type}/submit`).expect(200);
@@ -317,6 +319,9 @@ describe('Verification notification generation and document re-verification', ()
     await as(api, admin)
       .post(`${A}/${checkId}/recheck`, { remarks: 'A current document is required' })
       .expect(200);
+    await as(api, admin).post(`${A}/${checkId}/start-review`).expect(409);
+    await uploadDocument(api, w, 'IDENTITY');
+    await as(api, w).post(`${V}/checks/IDENTITY/submit`).expect(200);
     await as(api, admin).post(`${A}/${checkId}/start-review`).expect(200);
     await as(api, w)
       .post(`${V}/checks/IDENTITY/documents`, { contentType: 'image/png', sizeBytes: 10 })

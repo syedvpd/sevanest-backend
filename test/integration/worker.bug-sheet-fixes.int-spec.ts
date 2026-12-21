@@ -59,6 +59,7 @@ describe('Worker Bug Sheet Fixes (integration)', () => {
     expect(mine.body.emergencyContact).toEqual({
       name: 'Sunita Devi',
       mobile: '+919876500022',
+      relationship: null,
     });
 
     // Support Executive cannot edit worker profile directly (403); Operations Admin can with If-Match
@@ -80,6 +81,7 @@ describe('Worker Bug Sheet Fixes (integration)', () => {
     expect(afterAdmin.body.emergencyContact).toEqual({
       name: 'Ramesh Rao',
       mobile: '+919876500044',
+      relationship: null,
     });
   });
 

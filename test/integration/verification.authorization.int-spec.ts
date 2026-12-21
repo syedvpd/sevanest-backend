@@ -94,13 +94,17 @@ describe('Verification default-role authorization (BUG-24 integration)', () => {
     AdminRoleCode.SUPER_ADMIN,
   ])('retains document access, claiming, decisions and recheck for %s', async (role) => {
     const reviewer = await loginAdmin(api, role);
-    const { documentId, checkId } = await submittedIdentity();
+    const { worker, documentId, checkId } = await submittedIdentity();
     const link = await as(api, reviewer).get(`${A}/documents/${documentId}/link`).expect(200);
     expect(link.body.url).toEqual(expect.any(String));
     await as(api, reviewer).post(`${A}/checks/${checkId}/start-review`).expect(200);
     await as(api, reviewer).post(`${A}/checks/${checkId}/approve`).expect(200);
     await as(api, reviewer)
       .post(`${A}/checks/${checkId}/recheck`, { remarks: 'Fixture recheck request' })
+      .expect(200);
+    await uploadDocument(api, worker, 'IDENTITY');
+    await as(api, worker)
+      .post('/api/v1/workers/me/verification/checks/IDENTITY/submit')
       .expect(200);
     await as(api, reviewer).post(`${A}/checks/${checkId}/start-review`).expect(200);
     await as(api, reviewer)
