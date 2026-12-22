@@ -65,7 +65,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   {
     key: 'supportPhone',
     kind: 'string',
-    maxLength: 30,
+    maxLength: 26,
     pattern: PHONE,
     description: 'Support phone number shown in the apps',
     fromEnv: (c) => c.appPolicy.supportPhone,

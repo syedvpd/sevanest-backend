@@ -132,10 +132,11 @@ export class AlertsService {
 
   async acknowledge(id: string, actor: StaffActor): Promise<AlertView> {
     return this.change(id, actor, 'alert.acknowledge', async (tx) => {
-      await tx.adminAlert.updateMany({
+      const updated = await tx.adminAlert.updateMany({
         where: { id, status: 'OPEN' },
         data: { status: 'ACKNOWLEDGED', acknowledgedAt: new Date(), acknowledgedBy: actor.userId },
       });
+      return updated.count > 0;
     });
   }
 
@@ -157,6 +158,7 @@ export class AlertsService {
           HttpStatus.CONFLICT,
         );
       }
+      return true;
     });
   }
 
@@ -166,7 +168,7 @@ export class AlertsService {
     id: string,
     actor: StaffActor,
     action: string,
-    work: (tx: Prisma.TransactionClient) => Promise<void>,
+    work: (tx: Prisma.TransactionClient) => Promise<boolean>,
   ): Promise<AlertView> {
     const visible = await this.visibility(actor.userId);
     await this.prisma.$transaction(async (tx) => {
@@ -179,7 +181,8 @@ export class AlertsService {
           HttpStatus.NOT_FOUND,
         );
       }
-      await work(tx);
+      const changed = await work(tx);
+      if (!changed) return;
       await this.audit.record(
         {
           action,
