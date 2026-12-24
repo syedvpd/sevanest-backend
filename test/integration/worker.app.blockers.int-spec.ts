@@ -432,6 +432,7 @@ describe('Worker app blockers (integration)', () => {
       const extraArea = await createArea(api, admin);
       await as(api, admin)
         .patch(`/api/v1/admin/service-areas/${extraArea.id}`, { isEnabled: false })
+        .set('X-Audit-Reason', 'Test disabled area visibility')
         .expect(200);
       expect((await w.get(A).expect(200)).body.data.map((a: { id: string }) => a.id)).not.toContain(
         extraArea.id,

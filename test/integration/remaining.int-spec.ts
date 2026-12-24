@@ -477,6 +477,7 @@ describe('Remaining audit items (integration)', () => {
           await as(api, admin)
             .patch(`${A}/service-areas/${area.id}`, { name: `Renamed ${unique()}` })
             .set('If-Match', areaTag)
+            .set('X-Audit-Reason', 'Test area rename')
         ).status,
       ).toBe(200);
       expect(
@@ -484,6 +485,7 @@ describe('Remaining audit items (integration)', () => {
           await as(api, admin)
             .patch(`${A}/service-areas/${area.id}`, { name: `Again ${unique()}` })
             .set('If-Match', areaTag)
+            .set('X-Audit-Reason', 'Test stale version rename')
         ).status,
       ).toBe(412);
 
@@ -498,6 +500,7 @@ describe('Remaining audit items (integration)', () => {
             await as(api, admin)
               .patch(`${A}/notification-templates/${template.id}`, { body: 'Started.' })
               .set('If-Match', tplTag)
+              .set('X-Audit-Reason', 'Test template update')
           ).status,
         ).toBe(200);
         expect(
@@ -505,6 +508,7 @@ describe('Remaining audit items (integration)', () => {
             await as(api, admin)
               .patch(`${A}/notification-templates/${template.id}`, { body: 'Started again.' })
               .set('If-Match', tplTag)
+              .set('X-Audit-Reason', 'Test stale template update')
           ).status,
         ).toBe(412);
       }

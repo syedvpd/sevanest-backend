@@ -5,6 +5,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import type { Queue } from 'bullmq';
 import { AuditService } from '../../common/audit/audit.service';
 import { DomainException } from '../../common/errors/domain.exception';
+import { ErrorCode } from '../../common/errors/error-codes';
 import { isUniqueViolation } from '../../common/errors/prisma-errors';
 import {
   EVENT_PARAMS,
@@ -666,7 +667,17 @@ export class NotificationsService implements OnModuleInit {
     dto: UpdateTemplateDto,
     admin: Actor & { userId: string },
     ifMatch?: string,
+    auditReason?: string,
   ): Promise<TemplateView> {
+    const trimmedReason = auditReason?.trim();
+    if (!trimmedReason) {
+      throw new DomainException(
+        ErrorCode.VALIDATION_FAILED,
+        'X-Audit-Reason header is required',
+        HttpStatus.BAD_REQUEST,
+        [{ field: 'X-Audit-Reason', messages: ['X-Audit-Reason header must not be empty'] }],
+      );
+    }
     const existing = await this.repository.findTemplate(id);
     if (!existing) throw this.templateNotFound();
     assertIfMatch(ifMatch, existing.updatedAt);
@@ -683,7 +694,7 @@ export class NotificationsService implements OnModuleInit {
           entityId: id,
           actorId: admin.userId,
           actorRole: admin.roles.join(',') || null,
-          metadata: { fields: Object.keys(dto) },
+          metadata: { fields: Object.keys(dto), reason: trimmedReason },
         },
         tx,
       );

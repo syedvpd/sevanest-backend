@@ -112,8 +112,15 @@ export class AdminNotificationsController {
     @Body() dto: UpdateTemplateDto,
     @CurrentUser() admin: AuthenticatedUser,
     @Headers('if-match') ifMatch: string | undefined,
+    @Headers('x-audit-reason') auditReason: string | undefined,
   ): Promise<TemplateView> {
-    return this.notifications.updateTemplate(templateId, dto, await this.actor(admin), ifMatch);
+    return this.notifications.updateTemplate(
+      templateId,
+      dto,
+      await this.actor(admin),
+      ifMatch,
+      auditReason,
+    );
   }
 
   @Get('notifications')

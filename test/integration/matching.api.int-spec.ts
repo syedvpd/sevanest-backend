@@ -375,6 +375,7 @@ describe('Matching API (integration)', () => {
       const disabled = await createArea(api, admin);
       await as(api, admin)
         .patch(`/api/v1/admin/service-areas/${disabled.id}`, { isEnabled: false })
+        .set('X-Audit-Reason', 'Test disabled area in matching')
         .expect(200);
       const a = await match(requirement({ areaId: disabled.id }));
       expect(a.status).toBe(422);

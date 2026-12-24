@@ -58,6 +58,7 @@ describe('Availability API (integration)', () => {
     const res = await as(superAdmin).post('/api/v1/admin/service-areas', {
       name: `Area ${unique()}`,
       city: `City ${unique()}`,
+      pincodes: ['500081'],
       ...extra,
     });
     expect(res.status).toBe(201);
@@ -458,9 +459,11 @@ describe('Availability API (integration)', () => {
         .expect(200);
       await as(superAdmin)
         .patch(`/api/v1/admin/service-areas/${area.id}`, { isEnabled: false })
+        .set('X-Audit-Reason', 'Test disabling area')
         .expect(200);
       await as(superAdmin)
         .patch(`/api/v1/admin/service-areas/${other.id}`, { isEnabled: false })
+        .set('X-Audit-Reason', 'Test disabling area')
         .expect(200);
 
       const blocked = await as(worker).patch(url, { areaIds: [area.id, other.id] });

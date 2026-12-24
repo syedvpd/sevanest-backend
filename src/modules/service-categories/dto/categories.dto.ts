@@ -21,9 +21,10 @@ const toBoolean = ({ value }: { value: unknown }): unknown =>
   value === 'true' ? true : value === 'false' ? false : value;
 
 /*
- * Length caps are TECHNICAL bounds (the specs set no field limits, Q-12). The stable machine code is UPPER_SNAKE_CASE.
+ * Length caps are TECHNICAL bounds (the specs set no field limits, Q-12). The stable machine code is strict UPPER_SNAKE_CASE
+ * (no consecutive or trailing underscores).
  */
-const CODE = /^[A-Z][A-Z0-9_]{1,49}$/;
+const CODE = /^(?=.{2,50}$)[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 
 export class CreateServiceCategoryDto {
   @ApiProperty({
@@ -31,7 +32,10 @@ export class CreateServiceCategoryDto {
     description: 'Stable machine code. Cannot be changed later.',
   })
   @IsString()
-  @Matches(CODE, { message: 'code must be UPPER_SNAKE_CASE, 2-50 characters' })
+  @Matches(CODE, {
+    message:
+      'code must be UPPER_SNAKE_CASE (2-50 characters, no consecutive or trailing underscores)',
+  })
   code!: string;
 
   @ApiProperty({ example: 'House Maid', description: 'Unique ignoring case.' })

@@ -44,6 +44,7 @@ export async function createArea(
   const res = await as(api, admin).post('/api/v1/admin/service-areas', {
     name: `Area ${unique()}`,
     city: `City ${unique()}`,
+    pincodes: ['500081'],
     ...extra,
   });
   if (res.status !== 201) throw new Error(`area: ${res.status} ${JSON.stringify(res.body)}`);

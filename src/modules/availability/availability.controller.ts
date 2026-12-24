@@ -134,6 +134,7 @@ export class AdminServiceAreasController {
     @Body() dto: UpdateServiceAreaDto,
     @CurrentUser() admin: AuthenticatedUser,
     @Headers('if-match') ifMatch: string | undefined,
+    @Headers('x-audit-reason') auditReason: string | undefined,
   ): Promise<AdminServiceAreaResponse> {
     const access = await this.users.getAccess(admin.userId);
     return this.areas.adminUpdate(
@@ -141,6 +142,7 @@ export class AdminServiceAreasController {
       dto,
       { userId: admin.userId, roles: access.roles },
       ifMatch,
+      auditReason,
     );
   }
 }

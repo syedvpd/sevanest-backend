@@ -205,6 +205,7 @@ describe('Search API (integration)', () => {
       const area = await createArea(api, admin);
       await as(api, admin)
         .patch(`/api/v1/admin/service-areas/${area.id}`, { isEnabled: false })
+        .set('X-Audit-Reason', 'Test disabled area in search')
         .expect(200);
       const disabledArea = await search(`category=HOUSE_MAID&areaId=${area.id}`);
       expect(disabledArea.status).toBe(422);

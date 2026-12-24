@@ -12,6 +12,7 @@ export interface AreaRecord {
   name: string;
   city: string;
   isEnabled: boolean;
+  pincodes: string[];
   centerLatitude: number | null;
   centerLongitude: number | null;
   radiusMeters: number | null;
@@ -24,6 +25,7 @@ const AREA_SELECT = {
   name: true,
   city: true,
   isEnabled: true,
+  pincodes: true,
   centerLatitude: true,
   centerLongitude: true,
   radiusMeters: true,
@@ -121,6 +123,7 @@ export class AvailabilityRepository {
     data: {
       name: string;
       city: string;
+      pincodes?: string[];
       centerLatitude?: number | null;
       centerLongitude?: number | null;
       radiusMeters?: number | null;
@@ -186,6 +189,7 @@ export class AvailabilityRepository {
       name?: string;
       city?: string;
       isEnabled?: boolean;
+      pincodes?: string[];
       centerLatitude?: number | null;
       centerLongitude?: number | null;
       radiusMeters?: number | null;

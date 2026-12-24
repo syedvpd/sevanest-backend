@@ -298,18 +298,47 @@ export class CategoryPreferenceDto {
   engagementPreferences!: Engagement[];
 }
 
+const PINCODE = /^\d{6}$/;
+// eslint-disable-next-line no-control-regex
+const NO_CONTROL_CHARS = /^[^\x00-\x1f\x7f]*$/;
+const NO_HTML_MARKUP = /^(?!.*<\s*\/?\s*[a-zA-Z!/?])[\s\S]*$/;
+
 export class CreateServiceAreaDto {
   @ApiProperty({ example: 'Madhapur' })
   @Transform(trim)
   @IsString()
   @Length(2, 100)
+  @Matches(NO_CONTROL_CHARS, {
+    message: 'name must not contain control characters, tabs, or line breaks',
+  })
+  @Matches(NO_HTML_MARKUP, {
+    message: 'name must not contain HTML or script markup',
+  })
   name!: string;
 
   @ApiProperty({ example: 'Hyderabad' })
   @Transform(trim)
   @IsString()
   @Length(2, 100)
+  @Matches(NO_CONTROL_CHARS, {
+    message: 'city must not contain control characters, tabs, or line breaks',
+  })
+  @Matches(NO_HTML_MARKUP, {
+    message: 'city must not contain HTML or script markup',
+  })
   city!: string;
+
+  @ApiProperty({
+    type: [String],
+    example: ['500081', '500084'],
+    description: 'Non-empty array of valid 6-digit Indian PIN code strings.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Matches(PINCODE, { each: true, message: 'each pincode must be a valid 6-digit string' })
+  pincodes!: string[];
 
   @ApiPropertyOptional({
     nullable: true,
@@ -346,6 +375,12 @@ export class UpdateServiceAreaDto {
   @Transform(trim)
   @IsString()
   @Length(2, 100)
+  @Matches(NO_CONTROL_CHARS, {
+    message: 'name must not contain control characters, tabs, or line breaks',
+  })
+  @Matches(NO_HTML_MARKUP, {
+    message: 'name must not contain HTML or script markup',
+  })
   name?: string;
 
   @ApiPropertyOptional()
@@ -353,7 +388,26 @@ export class UpdateServiceAreaDto {
   @Transform(trim)
   @IsString()
   @Length(2, 100)
+  @Matches(NO_CONTROL_CHARS, {
+    message: 'city must not contain control characters, tabs, or line breaks',
+  })
+  @Matches(NO_HTML_MARKUP, {
+    message: 'city must not contain HTML or script markup',
+  })
   city?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['500081'],
+    description: 'Non-empty array of valid 6-digit Indian PIN code strings.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Matches(PINCODE, { each: true, message: 'each pincode must be a valid 6-digit string' })
+  pincodes?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -443,6 +497,7 @@ export class ServiceAreaResponse {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
   @ApiProperty() city!: string;
+  @ApiProperty({ type: [String], example: ['500081'] }) pincodes!: string[];
 }
 
 export class AdminServiceAreaResponse extends ServiceAreaResponse {

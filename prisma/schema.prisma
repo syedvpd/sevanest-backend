@@ -346,6 +346,7 @@ model ServiceArea {
   name            String
   city            String
   isEnabled       Boolean  @default(true) @map("is_enabled")
+  pincodes        String[] @default([]) @map("pincodes")
   /// Optional centre and radius, set by an admin, so a map position can be resolved to this area (nearest centre within its radius).
   centerLatitude  Float?   @map("center_latitude")
   centerLongitude Float?   @map("center_longitude")

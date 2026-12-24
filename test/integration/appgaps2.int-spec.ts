@@ -207,6 +207,7 @@ describe('Customer app gaps, round two (integration)', () => {
     it('does not resolve to a disabled area, and requires sign-in', async () => {
       await as(api, admin)
         .patch(`/api/v1/admin/service-areas/${geo.id}`, { isEnabled: false })
+        .set('X-Audit-Reason', 'Test disabling geo area')
         .expect(200);
       expect((await resolve('latitude=17.451&longitude=78.391')).status).toBe(404);
       expect((await api.http().get('/api/v1/locations/service-area?name=x1')).status).toBe(401);
@@ -216,32 +217,39 @@ describe('Customer app gaps, round two (integration)', () => {
       const a = await createArea(api, admin);
       expect(
         (
-          await as(api, admin).patch(`/api/v1/admin/service-areas/${a.id}`, {
-            centerLatitude: 17.4,
-          })
+          await as(api, admin)
+            .patch(`/api/v1/admin/service-areas/${a.id}`, {
+              centerLatitude: 17.4,
+            })
+            .set('X-Audit-Reason', 'Test partial geo update')
         ).status,
       ).toBe(400);
-      const set = await as(api, admin).patch(`/api/v1/admin/service-areas/${a.id}`, {
-        centerLatitude: 17.4,
-        centerLongitude: 78.4,
-        radiusMeters: 800,
-      });
+      const set = await as(api, admin)
+        .patch(`/api/v1/admin/service-areas/${a.id}`, {
+          centerLatitude: 17.4,
+          centerLongitude: 78.4,
+          radiusMeters: 800,
+        })
+        .set('X-Audit-Reason', 'Test setting geo center');
       expect(set.body).toMatchObject({
         centerLatitude: 17.4,
         centerLongitude: 78.4,
         radiusMeters: 800,
       });
-      const cleared = await as(api, admin).patch(`/api/v1/admin/service-areas/${a.id}`, {
-        centerLatitude: null,
-        centerLongitude: null,
-        radiusMeters: null,
-      });
+      const cleared = await as(api, admin)
+        .patch(`/api/v1/admin/service-areas/${a.id}`, {
+          centerLatitude: null,
+          centerLongitude: null,
+          radiusMeters: null,
+        })
+        .set('X-Audit-Reason', 'Test clearing geo center');
       expect(cleared.body).toMatchObject({ centerLatitude: null, radiusMeters: null });
       expect(
         (
           await as(api, admin).post('/api/v1/admin/service-areas', {
             name: `Z ${unique()}`,
             city: 'C1',
+            pincodes: ['500081'],
             radiusMeters: 500,
           })
         ).status,

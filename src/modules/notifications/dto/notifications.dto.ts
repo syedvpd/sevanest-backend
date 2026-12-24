@@ -18,6 +18,7 @@ const trim = ({ value }: { value: unknown }): unknown =>
 
 export const CHANNELS = ['PUSH', 'SMS', 'WHATSAPP', 'EMAIL', 'IN_APP'] as const;
 export const DELIVERY_STATUSES = ['QUEUED', 'SENT', 'FAILED', 'SKIPPED'] as const;
+const NO_HTML_MARKUP = /^(?!.*<\s*\/?\s*[a-zA-Z!/?])[\s\S]*$/;
 
 export class CreateTemplateDto {
   @ApiProperty({
@@ -30,7 +31,9 @@ export class CreateTemplateDto {
   eventCode!: string;
 
   @ApiProperty({ enum: CHANNELS })
-  @IsEnum(CHANNELS)
+  @IsEnum(CHANNELS, {
+    message: `channel must be one of the following values: ${CHANNELS.join(', ')}`,
+  })
   channel!: (typeof CHANNELS)[number];
 
   @ApiPropertyOptional({ default: 'en' })
@@ -43,12 +46,14 @@ export class CreateTemplateDto {
   @Transform(trim)
   @IsString()
   @Length(1, 120)
+  @Matches(NO_HTML_MARKUP, { message: 'title must not contain HTML or script markup' })
   title?: string;
 
   @ApiProperty({ maxLength: 1000, example: 'Your booking {{bookingId}} is confirmed.' })
   @Transform(trim)
   @IsString()
   @Length(1, 1000)
+  @Matches(NO_HTML_MARKUP, { message: 'body must not contain HTML or script markup' })
   body!: string;
 
   @ApiPropertyOptional({
@@ -80,6 +85,7 @@ export class UpdateTemplateDto {
   @Transform(trim)
   @IsString()
   @Length(1, 120)
+  @Matches(NO_HTML_MARKUP, { message: 'title must not contain HTML or script markup' })
   title?: string;
 
   @ApiPropertyOptional({ maxLength: 1000 })
@@ -87,6 +93,7 @@ export class UpdateTemplateDto {
   @Transform(trim)
   @IsString()
   @Length(1, 1000)
+  @Matches(NO_HTML_MARKUP, { message: 'body must not contain HTML or script markup' })
   body?: string;
 
   @ApiPropertyOptional()

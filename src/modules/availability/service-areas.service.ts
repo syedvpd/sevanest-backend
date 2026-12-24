@@ -30,7 +30,7 @@ export interface ServiceabilityResult {
 }
 
 export function toPublicArea(area: AreaRecord): ServiceAreaResponse {
-  return { id: area.id, name: area.name, city: area.city };
+  return { id: area.id, name: area.name, city: area.city, pincodes: area.pincodes ?? [] };
 }
 
 function toAdminArea(
@@ -254,6 +254,7 @@ export class ServiceAreasService {
           {
             name: dto.name,
             city: dto.city,
+            pincodes: dto.pincodes,
             centerLatitude: dto.centerLatitude ?? null,
             centerLongitude: dto.centerLongitude ?? null,
             radiusMeters: dto.radiusMeters ?? null,
@@ -267,7 +268,7 @@ export class ServiceAreasService {
             entityId: area.id,
             actorId: actor.userId,
             actorRole: actor.roles.join(',') || null,
-            metadata: { name: area.name, city: area.city },
+            metadata: { name: area.name, city: area.city, pincodes: area.pincodes },
           },
           tx,
         );
@@ -287,7 +288,17 @@ export class ServiceAreasService {
     dto: UpdateServiceAreaDto,
     actor: Actor & { userId: string },
     ifMatch?: string,
+    auditReason?: string,
   ): Promise<AdminServiceAreaResponse> {
+    const trimmedReason = auditReason?.trim();
+    if (!trimmedReason) {
+      throw new DomainException(
+        ErrorCode.VALIDATION_FAILED,
+        'X-Audit-Reason header is required',
+        HttpStatus.BAD_REQUEST,
+        [{ field: 'X-Audit-Reason', messages: ['X-Audit-Reason header must not be empty'] }],
+      );
+    }
     const fields = changedFieldNames(dto);
     if (fields.length === 0) {
       throw new DomainException(
@@ -312,9 +323,15 @@ export class ServiceAreasService {
         const after = await this.repository.updateArea(id, dto, tx);
         const changes: Record<string, { from: unknown; to: unknown }> = {};
         for (const field of fields as Array<
-          'name' | 'city' | 'isEnabled' | 'centerLatitude' | 'centerLongitude' | 'radiusMeters'
+          | 'name'
+          | 'city'
+          | 'pincodes'
+          | 'isEnabled'
+          | 'centerLatitude'
+          | 'centerLongitude'
+          | 'radiusMeters'
         >) {
-          if (before[field] !== after[field]) {
+          if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
             changes[field] = { from: before[field], to: after[field] };
           }
         }
@@ -326,7 +343,7 @@ export class ServiceAreasService {
               entityId: id,
               actorId: actor.userId,
               actorRole: actor.roles.join(',') || null,
-              metadata: { changes },
+              metadata: { changes, reason: trimmedReason },
             },
             tx,
           );
