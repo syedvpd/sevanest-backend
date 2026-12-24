@@ -316,9 +316,13 @@ describe('Availability API (integration)', () => {
         (await api.prisma.serviceArea.findUniqueOrThrow({ where: { id: area.id } })).isEnabled,
       ).toBe(true);
       const manager = await loginAdminWithPermissions(api, ['area.manage']);
-      expect((await as(manager).patch(`${base}/${area.id}`, { isEnabled: false })).status).toBe(
-        200,
-      );
+      expect(
+        (
+          await as(manager)
+            .patch(`${base}/${area.id}`, { isEnabled: false })
+            .set('X-Audit-Reason', 'Area manager disable test')
+        ).status,
+      ).toBe(200);
     });
   });
 

@@ -156,9 +156,11 @@ describe('Notifications (integration)', () => {
       ).toBe(400);
       expect(
         (
-          await as(api, admin).patch(`${T}/00000000-0000-7000-8000-000000000000`, {
-            isActive: true,
-          })
+          await as(api, admin)
+            .patch(`${T}/00000000-0000-7000-8000-000000000000`, {
+              isActive: true,
+            })
+            .set('X-Audit-Reason', 'Unknown template test')
         ).status,
       ).toBe(404);
       expect(
@@ -340,11 +342,17 @@ describe('Notifications (integration)', () => {
         lastError: 'RECIPIENT_INACTIVE',
       });
       // A template switched off before delivery is respected too.
-      await as(api, admin).patch(`${T}/${waTemplate}`, { isActive: false }).expect(200);
+      await as(api, admin)
+        .patch(`${T}/${waTemplate}`, { isActive: false })
+        .set('X-Audit-Reason', 'Disable WhatsApp template test')
+        .expect(200);
       try {
         expect(await service.deliver(a.find((r) => r.channel === 'WHATSAPP')!.id)).toBe('SKIPPED');
       } finally {
-        await as(api, admin).patch(`${T}/${waTemplate}`, { isActive: true }).expect(200);
+        await as(api, admin)
+          .patch(`${T}/${waTemplate}`, { isActive: true })
+          .set('X-Audit-Reason', 'Re-enable WhatsApp template test')
+          .expect(200);
       }
     });
 
