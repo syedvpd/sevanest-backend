@@ -170,7 +170,12 @@ describe('Customer app gaps, round two (integration)', () => {
     it('resolves a position inside the circle to the area', async () => {
       const res = await resolve('latitude=17.451&longitude=78.391');
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ id: geo.id, name: geo.name, city: geo.city });
+      expect(res.body).toEqual({
+        id: geo.id,
+        name: geo.name,
+        city: geo.city,
+        pincodes: ['500081'],
+      });
     });
 
     it('answers 404 AREA_NOT_FOUND for a position outside every circle', async () => {

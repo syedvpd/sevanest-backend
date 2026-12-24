@@ -288,6 +288,7 @@ describe('Workforce journey and contract (integration)', () => {
       await call(admin, 'post', '/api/v1/admin/service-areas', {
         name: `Area ${unique()}`,
         city: `City ${unique()}`,
+        pincodes: ['500081'],
       })
     ).body as { id: string; city: string };
     const areas = await call(
@@ -547,6 +548,7 @@ describe('Workforce journey and contract (integration)', () => {
         'city',
         'isEnabled',
         'name',
+        'pincodes',
         'radiusMeters',
       ]);
       expect(props('SetWorkerCategoriesDto')).toEqual(['categoryIds', 'skills']);

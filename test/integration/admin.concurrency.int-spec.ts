@@ -40,7 +40,11 @@ describe('Admin edit conflicts (integration)', () => {
     body: object,
     ifMatch?: string,
   ) => {
-    const req = api.http()[method](url).set('Authorization', `Bearer ${caller.accessToken}`);
+    const req = api
+      .http()
+      [method](url)
+      .set('Authorization', `Bearer ${caller.accessToken}`)
+      .set('X-Audit-Reason', 'Concurrency conflict test');
     if (ifMatch !== undefined) req.set('If-Match', ifMatch);
     return req.send(body);
   };

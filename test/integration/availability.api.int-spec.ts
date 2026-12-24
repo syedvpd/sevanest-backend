@@ -121,9 +121,18 @@ describe('Availability API (integration)', () => {
 
     it('lets an admin add an area (audited) that customers and workers can then read', async () => {
       const city = `City ${unique()}`;
-      const res = await as(superAdmin).post(base, { name: '  Madhapur ', city });
+      const res = await as(superAdmin).post(base, {
+        name: '  Madhapur ',
+        city,
+        pincodes: ['500081'],
+      });
       expect(res.status).toBe(201);
-      expect(res.body).toMatchObject({ name: 'Madhapur', city, isEnabled: true });
+      expect(res.body).toMatchObject({
+        name: 'Madhapur',
+        city,
+        pincodes: ['500081'],
+        isEnabled: true,
+      });
       const audit = await api.prisma.auditLog.findMany({
         where: { action: 'service_area.create', entityId: res.body.id },
       });
@@ -135,24 +144,36 @@ describe('Availability API (integration)', () => {
         `/api/v1/service-areas?city=${encodeURIComponent(city.toUpperCase())}`,
       );
       expect(list.status).toBe(200);
-      expect(list.body.data).toEqual([{ id: res.body.id, name: 'Madhapur', city }]);
+      expect(list.body.data).toEqual([
+        { id: res.body.id, name: 'Madhapur', city, pincodes: ['500081'] },
+      ]);
       expect(list.body.meta).toEqual({ page: 1, limit: 20, total: 1 });
       expect((await as(customer).get(`/api/v1/service-areas/${res.body.id}`)).status).toBe(200);
     });
 
     it('keeps names unique within a city (ignoring case) but allows the same name in another city', async () => {
       const city = `City ${unique()}`;
-      await as(superAdmin).post(base, { name: 'Gachibowli', city }).expect(201);
-      const dup = await as(superAdmin).post(base, { name: 'GACHIBOWLI', city: city.toLowerCase() });
+      await as(superAdmin)
+        .post(base, { name: 'Gachibowli', city, pincodes: ['500032'] })
+        .expect(201);
+      const dup = await as(superAdmin).post(base, {
+        name: 'GACHIBOWLI',
+        city: city.toLowerCase(),
+        pincodes: ['500032'],
+      });
       expect(dup.status).toBe(409);
       expect(dup.body.code).toBe('AREA_DUPLICATE');
       await as(superAdmin)
-        .post(base, { name: 'Gachibowli', city: `Other ${unique()}` })
+        .post(base, { name: 'Gachibowli', city: `Other ${unique()}`, pincodes: ['500032'] })
         .expect(201);
     });
 
     it('creates exactly one area when the same request is sent in parallel', async () => {
-      const payload = { name: `Parallel ${unique()}`, city: `City ${unique()}` };
+      const payload = {
+        name: `Parallel ${unique()}`,
+        city: `City ${unique()}`,
+        pincodes: ['500081'],
+      };
       const results = await Promise.all(
         Array.from({ length: 5 }, () => as(superAdmin).post(base, payload)),
       );
@@ -180,6 +201,7 @@ describe('Availability API (integration)', () => {
       const created = await as(superAdmin).post(base, {
         name: `Area ${unique()}`,
         city: `City ${unique()}`,
+        pincodes: ['500081'],
         id: UNKNOWN_ID,
         isEnabled: false,
       });
@@ -188,10 +210,12 @@ describe('Availability API (integration)', () => {
       expect(created.body.isEnabled).toBe(true);
 
       const newName = `Renamed ${unique()}`;
-      const updated = await as(superAdmin).patch(`${base}/${created.body.id}`, {
-        name: newName,
-        isEnabled: false,
-      });
+      const updated = await as(superAdmin)
+        .patch(`${base}/${created.body.id}`, {
+          name: newName,
+          isEnabled: false,
+        })
+        .set('X-Audit-Reason', 'Audit test update');
       expect(updated.status).toBe(200);
       const audit = await api.prisma.auditLog.findMany({
         where: { action: 'service_area.update', entityId: created.body.id },
@@ -202,8 +226,12 @@ describe('Availability API (integration)', () => {
           name: { from: created.body.name, to: newName },
           isEnabled: { from: true, to: false },
         },
+        reason: 'Audit test update',
       });
-      await as(superAdmin).patch(`${base}/${created.body.id}`, { name: newName }).expect(200);
+      await as(superAdmin)
+        .patch(`${base}/${created.body.id}`, { name: newName })
+        .set('X-Audit-Reason', 'No-op audit test')
+        .expect(200);
       expect(
         await api.prisma.auditLog.count({
           where: { action: 'service_area.update', entityId: created.body.id },
@@ -213,20 +241,45 @@ describe('Availability API (integration)', () => {
 
     it('rejects clashing renames, empty updates and unknown ids', async () => {
       const city = `City ${unique()}`;
-      const a = await as(superAdmin).post(base, { name: 'Alpha Area', city }).expect(201);
-      const b = await as(superAdmin).post(base, { name: 'Beta Area', city }).expect(201);
-      const clash = await as(superAdmin).patch(`${base}/${b.body.id}`, { name: 'alpha area' });
+      const a = await as(superAdmin)
+        .post(base, { name: 'Alpha Area', city, pincodes: ['500081'] })
+        .expect(201);
+      const b = await as(superAdmin)
+        .post(base, { name: 'Beta Area', city, pincodes: ['500082'] })
+        .expect(201);
+      const clash = await as(superAdmin)
+        .patch(`${base}/${b.body.id}`, { name: 'alpha area' })
+        .set('X-Audit-Reason', 'Clash test');
       expect(clash.status).toBe(409);
-      expect((await as(superAdmin).patch(`${base}/${a.body.id}`, {})).status).toBe(400);
       expect(
-        (await as(superAdmin).patch(`${base}/${UNKNOWN_ID}`, { name: 'Valid Name' })).status,
+        (
+          await as(superAdmin)
+            .patch(`${base}/${a.body.id}`, {})
+            .set('X-Audit-Reason', 'Empty update test')
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await as(superAdmin)
+            .patch(`${base}/${UNKNOWN_ID}`, { name: 'Valid Name' })
+            .set('X-Audit-Reason', 'Unknown id test')
+        ).status,
       ).toBe(404);
-      expect((await as(superAdmin).patch(`${base}/nope`, { name: 'Valid Name' })).status).toBe(400);
+      expect(
+        (
+          await as(superAdmin)
+            .patch(`${base}/nope`, { name: 'Valid Name' })
+            .set('X-Audit-Reason', 'Invalid id test')
+        ).status,
+      ).toBe(400);
     });
 
     it('hides disabled areas from customers and workers but not from admins', async () => {
       const area = await newArea();
-      await as(superAdmin).patch(`${base}/${area.id}`, { isEnabled: false }).expect(200);
+      await as(superAdmin)
+        .patch(`${base}/${area.id}`, { isEnabled: false })
+        .set('X-Audit-Reason', 'Disable test')
+        .expect(200);
       const customer = await loginWithOtp(api, { appType: 'CUSTOMER' });
       const list = await as(customer).get(
         `/api/v1/service-areas?city=${encodeURIComponent(area.city)}`,

@@ -140,13 +140,19 @@ describe('Notifications (integration)', () => {
       });
       expect(dup.status).toBe(409);
       expect(dup.body.code).toBe('TEMPLATE_EXISTS');
-      const changed = await as(api, admin).patch(`${T}/${ok.body.id}`, {
-        body: 'Updated {{bookingId}}',
-        isActive: false,
-      });
+      const changed = await as(api, admin)
+        .patch(`${T}/${ok.body.id}`, {
+          body: 'Updated {{bookingId}}',
+          isActive: false,
+        })
+        .set('X-Audit-Reason', 'QA template update');
       expect(changed.body).toMatchObject({ body: 'Updated {{bookingId}}', isActive: false });
       expect(
-        (await as(api, admin).patch(`${T}/${ok.body.id}`, { body: 'x {{nope}}' })).status,
+        (
+          await as(api, admin)
+            .patch(`${T}/${ok.body.id}`, { body: 'x {{nope}}' })
+            .set('X-Audit-Reason', 'QA bad placeholder test')
+        ).status,
       ).toBe(400);
       expect(
         (
