@@ -8,6 +8,7 @@ function createMockRepository() {
       name: 'Madhapur',
       city: 'Hyderabad',
       isEnabled: true,
+      pincodes: ['500081'],
       centerLatitude: 17.4483,
       centerLongitude: 78.3915,
       radiusMeters: 5000,
@@ -19,6 +20,7 @@ function createMockRepository() {
       name: 'Banjara Hills',
       city: 'Hyderabad',
       isEnabled: true,
+      pincodes: ['500034'],
       centerLatitude: 17.4156,
       centerLongitude: 78.4357,
       radiusMeters: 3000,
@@ -30,6 +32,7 @@ function createMockRepository() {
       name: 'Gachibowli',
       city: 'Hyderabad',
       isEnabled: false, // disabled area in serviceable city
+      pincodes: ['500032'],
       centerLatitude: 17.4401,
       centerLongitude: 78.3489,
       radiusMeters: 3000,
@@ -41,6 +44,7 @@ function createMockRepository() {
       name: 'Koramangala',
       city: 'Bengaluru',
       isEnabled: false, // disabled area
+      pincodes: ['560034'],
       centerLatitude: 12.9352,
       centerLongitude: 77.6245,
       radiusMeters: 4000,

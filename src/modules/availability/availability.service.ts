@@ -44,6 +44,7 @@ function toResponse(record: WorkerAvailabilityRecord): WorkerAvailabilityRespons
       id: a.id,
       name: a.name,
       city: a.city,
+      pincodes: a.pincodes ?? [],
       isEnabled: a.isEnabled,
     })),
     timeWindows: record.windows.map((w) => ({

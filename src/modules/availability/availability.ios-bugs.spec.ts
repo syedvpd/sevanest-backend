@@ -46,6 +46,7 @@ describe('Availability iOS Bugs — Multi-Arrangements, Arrangement Pay/Schedule
         name: 'Madhapur',
         city: 'Hyderabad',
         isEnabled: true,
+        pincodes: ['500081'],
         centerLatitude: null,
         centerLongitude: null,
         radiusMeters: null,
