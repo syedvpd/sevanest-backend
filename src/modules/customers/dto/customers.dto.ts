@@ -273,7 +273,8 @@ export class AdminCustomerSummary {
   userId!: string;
   @ApiProperty() name!: string;
   @ApiProperty() email!: string;
-  @ApiProperty({ description: 'Masked in lists.' }) mobile!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Primary mobile number.' })
+  mobile!: string | null;
   @ApiProperty() preferredLanguage!: string;
   @ApiProperty({ enum: ['PENDING', 'VERIFIED'] }) verificationStatus!: string;
   @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) accountStatus!: string;

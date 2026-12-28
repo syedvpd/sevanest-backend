@@ -68,6 +68,7 @@ export class AuthService {
       entityType: 'session',
       entityId: tokens.sessionId,
       actorId: user.id,
+      actorRole: input.appType,
       metadata: { method: 'otp', appType: input.appType, isNewUser },
     });
     return { ...tokens, user: { id: user.id, type: user.type, isNewUser } };

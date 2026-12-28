@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MalwareModule } from '../../integrations/malware/malware.module';
 import { StorageModule } from '../../integrations/storage/storage.module';
 import { WorkersModule } from '../workers/workers.module';
+import { UsersModule } from '../users/users.module';
 import { AdminWorkerPhotoController, WorkerPhotoController } from './worker-photo.controller';
 import { WorkerPhotoRepository } from './worker-photo.repository';
 import { WorkerPhotoService } from './worker-photo.service';
@@ -13,7 +14,7 @@ import { WorkerPhotoEraser } from './worker-photo-eraser';
  * `WorkerPhotoService.linksFor` to show a photo to customers.
  */
 @Module({
-  imports: [WorkersModule, StorageModule, MalwareModule],
+  imports: [WorkersModule, UsersModule, StorageModule, MalwareModule],
   controllers: [WorkerPhotoController, AdminWorkerPhotoController],
   providers: [WorkerPhotoEraser, WorkerPhotoRepository, WorkerPhotoService],
   exports: [WorkerPhotoService],

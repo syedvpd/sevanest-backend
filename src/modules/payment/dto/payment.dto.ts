@@ -443,4 +443,15 @@ export class PaymentExportQuery {
   to!: string;
 }
 
+export class PaymentRecoverySummaryView {
+  @ApiProperty() dueForCheck!: number;
+  @ApiProperty() claimedNow!: number;
+  @ApiProperty({ nullable: true, type: Number }) oldestDueSeconds!: number | null;
+  @ApiProperty() waitingForCheck!: number;
+  @ApiProperty() openExceptions!: number;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'number' } })
+  openExceptionsByKind!: Record<string, number>;
+  @ApiProperty() unknownOrderEvents!: number;
+}
+
 export const FEE_CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,49}$/;

@@ -14,6 +14,7 @@ import { CurrentUser, Permissions } from '../../common/decorators/auth.decorator
 import type { AuthenticatedUser } from '../../common/decorators/auth.decorators';
 import { RequireUserType } from '../../common/decorators/user-type.decorator';
 import { PermissionCode } from '../users/rbac.constants';
+import { UsersService } from '../users/users.service';
 import { PhotoLink, PhotoUploadResponse, RequestPhotoUploadDto } from './dto/worker-photo.dto';
 import { WorkerPhotoService } from './worker-photo.service';
 import {
@@ -75,7 +76,10 @@ export class WorkerPhotoController {
 @Permissions(PermissionCode.WORKER_VIEW)
 @Controller({ path: 'admin/workers', version: '1' })
 export class AdminWorkerPhotoController {
-  constructor(private readonly photos: WorkerPhotoService) {}
+  constructor(
+    private readonly photos: WorkerPhotoService,
+    private readonly users: UsersService,
+  ) {}
 
   @Get(':workerId/photo')
   @ApiModelResponse(PhotoLink)
@@ -84,10 +88,11 @@ export class AdminWorkerPhotoController {
     description:
       'Returns short-lived signed links (`url`, `largeUrl`, `expiresAt`, `cacheKey`) for the worker current confirmed photo. 404 when the worker or photo does not exist.',
   })
-  getWorkerPhoto(
+  async getWorkerPhoto(
     @Param('workerId', ParseUUIDPipe) workerId: string,
     @CurrentUser() admin: AuthenticatedUser,
   ): Promise<PhotoLink> {
-    return this.photos.getForWorker(workerId, admin.userId);
+    const access = await this.users.getAccess(admin.userId);
+    return this.photos.getForWorker(workerId, admin.userId, access.roles.join(',') || null);
   }
 }

@@ -300,7 +300,11 @@ export class WorkerPhotoService {
   }
 
   /** Admin read of a worker's current confirmed photo, or 404 when the worker or photo does not exist. */
-  async getForWorker(workerId: string, actorUserId?: string): Promise<PhotoLink> {
+  async getForWorker(
+    workerId: string,
+    actorUserId?: string,
+    actorRole?: string | null,
+  ): Promise<PhotoLink> {
     await this.workers.requireRefById(workerId);
     const link = (await this.linksFor([workerId])).get(workerId);
     if (!link) throw this.notFound();
@@ -310,6 +314,7 @@ export class WorkerPhotoService {
         entityType: 'worker_profile_photo',
         entityId: link.cacheKey,
         actorId: actorUserId,
+        actorRole: actorRole ?? null,
         metadata: { workerId },
       });
     }

@@ -1267,6 +1267,13 @@ export class NotificationsService implements OnModuleInit {
   /** Manual recovery of a dead-lettered outbox event: it is dispatched again from scratch (notifications are de-duplicated). */
   async retryOutboxEvent(id: string, actor: Actor): Promise<void> {
     if (!(await this.outbox.retryDeadLettered(id))) {
+      if (!(await this.outbox.exists(id))) {
+        throw new DomainException(
+          ErrorCode.NOT_FOUND,
+          'Outbox event not found',
+          HttpStatus.NOT_FOUND,
+        );
+      }
       throw new DomainException(
         NotificationErrorCode.OUTBOX_EVENT_NOT_DEAD_LETTERED,
         'Only a dead-lettered outbox event can be retried',

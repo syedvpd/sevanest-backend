@@ -58,6 +58,7 @@ import {
   PaymentExceptionListQuery,
   PaymentExportQuery,
   PaymentListQuery,
+  PaymentRecoverySummaryView,
   PaymentView,
   ReceiptView,
   RefundDto,
@@ -358,7 +359,7 @@ export class AdminPaymentsController {
   }
 
   @Get('payment-recovery/summary')
-  @ApiModelResponse(FeeView, { isArray: true })
+  @ApiModelResponse(PaymentRecoverySummaryView)
   @Permissions(PermissionCode.PAYMENT_VIEW)
   @ApiOperation({
     summary: 'Recovery queue health: checks due, open money problems, webhooks without an order',

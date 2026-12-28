@@ -69,6 +69,15 @@ export class OutboxService {
     return { deadLettered: rows[0]?.failed === true };
   }
 
+  /** True when an outbox event with the given id exists. */
+  async exists(id: string): Promise<boolean> {
+    const row = await this.prisma.outboxEvent.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   /** Puts a dead-lettered event back into the queue (manual recovery). false = not dead-lettered / unknown. */
   async retryDeadLettered(id: string): Promise<boolean> {
     const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
