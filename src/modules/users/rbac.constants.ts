@@ -305,13 +305,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Readonly<Record<string, readonly string[]
     PermissionCode.WORKER_ACTIVATE,
   ],
   [AdminRoleCode.SUPPORT_EXECUTIVE]: [
-    PermissionCode.BOOKING_VIEW,
     PermissionCode.CUSTOMER_VIEW,
     PermissionCode.WORKER_VIEW,
     PermissionCode.SUPPORT_VIEW,
     PermissionCode.SUPPORT_MANAGE,
     PermissionCode.WORKER_EMERGENCY_CONTACT_UPDATE,
-    PermissionCode.RATING_VIEW,
   ],
 };
 

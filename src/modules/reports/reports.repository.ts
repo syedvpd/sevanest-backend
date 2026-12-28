@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
   activeWorkerCondition,
+  INDIA_TODAY_SQL,
   verifiedWorkerCondition,
 } from '../verification/verification-eligibility';
 import type { ReportInterval } from './dto/reports.dto';
@@ -351,13 +352,26 @@ export class ReportsRepository {
     });
   }
 
-  pendingVerificationChecks(): Promise<{ submitted: number; inReview: number }> {
+  pendingVerificationChecks(): Promise<{
+    submitted: number;
+    inReview: number;
+    recheckDue: number;
+  }> {
     return this.readOnly(async (db) => {
-      const rows = await db.$queryRaw<Array<{ submitted: number; in_review: number }>>(Prisma.sql`
+      const rows = await db.$queryRaw<
+        Array<{ submitted: number; in_review: number; recheck_due: number }>
+      >(Prisma.sql`
         SELECT (count(*) FILTER (WHERE status = 'SUBMITTED'))::int AS submitted,
-               (count(*) FILTER (WHERE status = 'IN_REVIEW'))::int AS in_review
-        FROM worker_verification_checks WHERE status IN ('SUBMITTED', 'IN_REVIEW')`);
-      return { submitted: rows[0]?.submitted ?? 0, inReview: rows[0]?.in_review ?? 0 };
+               (count(*) FILTER (WHERE status = 'IN_REVIEW'))::int AS in_review,
+               (count(*) FILTER (WHERE status = 'APPROVED' AND recheck_at IS NOT NULL AND recheck_at <= ${INDIA_TODAY_SQL}))::int AS recheck_due
+        FROM worker_verification_checks
+        WHERE status IN ('SUBMITTED', 'IN_REVIEW')
+           OR (status = 'APPROVED' AND recheck_at IS NOT NULL AND recheck_at <= ${INDIA_TODAY_SQL})`);
+      return {
+        submitted: rows[0]?.submitted ?? 0,
+        inReview: rows[0]?.in_review ?? 0,
+        recheckDue: rows[0]?.recheck_due ?? 0,
+      };
     });
   }
 

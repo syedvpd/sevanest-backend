@@ -14,7 +14,7 @@ export interface DashboardView {
       draft: number;
       verifiedAndActive: number;
     };
-    pendingKyc?: { submitted: number; inReview: number };
+    pendingKyc?: { submitted: number; inReview: number; recheckDue: number };
     complaints?: { open: number; inProgress: number; escalated: number; unassigned: number };
     replacements?: { requested: number; approved: number };
     collections?: Array<{ currency: string; todayMinor: number; monthToDateMinor: number }>;
