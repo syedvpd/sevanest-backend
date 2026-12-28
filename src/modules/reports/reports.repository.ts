@@ -326,14 +326,28 @@ export class ReportsRepository {
     );
   }
 
-  activeWorkers(): Promise<{ registered: number; verified: number }> {
+  activeWorkers(): Promise<{
+    registered: number;
+    submitted: number;
+    draft: number;
+    verified: number;
+  }> {
     return this.readOnly(async (db) => {
-      const rows = await db.$queryRaw<Array<{ registered: number; verified: number }>>(Prisma.sql`
+      const rows = await db.$queryRaw<
+        Array<{ registered: number; submitted: number; draft: number; verified: number }>
+      >(Prisma.sql`
         SELECT count(*)::int AS registered,
+               (count(*) FILTER (WHERE wp.onboarding_status = 'SUBMITTED'))::int AS submitted,
+               (count(*) FILTER (WHERE wp.onboarding_status <> 'SUBMITTED'))::int AS draft,
                (count(*) FILTER (WHERE wp.onboarding_status = 'SUBMITTED' AND u.status = 'ACTIVE'
                   AND ${activeWorkerCondition('wp.id')}))::int AS verified
         FROM worker_profiles wp JOIN users u ON u.id = wp.user_id`);
-      return { registered: rows[0]?.registered ?? 0, verified: rows[0]?.verified ?? 0 };
+      return {
+        registered: rows[0]?.registered ?? 0,
+        submitted: rows[0]?.submitted ?? 0,
+        draft: rows[0]?.draft ?? 0,
+        verified: rows[0]?.verified ?? 0,
+      };
     });
   }
 

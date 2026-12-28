@@ -8,7 +8,12 @@ export interface DashboardView {
   /** Only the sections the caller's role may see appear; an admin with none gets an empty object. */
   sections: {
     bookings?: { byStatus: Array<{ status: string; count: number }> };
-    workers?: { registered: number; verifiedAndActive: number };
+    workers?: {
+      registered: number;
+      submitted: number;
+      draft: number;
+      verifiedAndActive: number;
+    };
     pendingKyc?: { submitted: number; inReview: number };
     complaints?: { open: number; inProgress: number; escalated: number; unassigned: number };
     replacements?: { requested: number; approved: number };
@@ -50,7 +55,14 @@ export class DashboardService {
       sections: {
         ...(bookings ? { bookings: { byStatus: bookings } } : {}),
         ...(workers
-          ? { workers: { registered: workers.registered, verifiedAndActive: workers.verified } }
+          ? {
+              workers: {
+                registered: workers.registered,
+                submitted: workers.submitted,
+                draft: workers.draft,
+                verifiedAndActive: workers.verified,
+              },
+            }
           : {}),
         ...(kyc ? { pendingKyc: kyc } : {}),
         ...(complaints ? { complaints } : {}),

@@ -38,6 +38,7 @@ export function configureApp(app: NestExpressApplication, config: AppConfigServi
       origin: config.corsOrigins,
       exposedHeaders: [
         REQUEST_ID_HEADER,
+        'ETag',
         'Retry-After',
         'X-RateLimit-Limit',
         'X-RateLimit-Remaining',
