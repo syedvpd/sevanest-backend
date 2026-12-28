@@ -19,6 +19,7 @@ import {
   AttendanceStatusValue,
   AttendanceSummaryView,
   AttendanceView,
+  CheckInDto,
   CorrectAttendanceDto,
   RaiseExceptionDto,
   RecordAttendanceDto,
@@ -32,7 +33,21 @@ export const AttendanceErrorCode = {
   ATTENDANCE_ALREADY_RECORDED: 'ATTENDANCE_ALREADY_RECORDED',
   DATE_NOT_ALLOWED: 'DATE_NOT_ALLOWED',
   CHECK_IN_REQUIRED: 'CHECK_IN_REQUIRED',
+  GEOFENCE_VIOLATION: 'GEOFENCE_VIOLATION',
 } as const;
+
+const CHECK_IN_GEOFENCE_MAX_METERS = 150;
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6_371_000;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 export interface AttendanceActor {
   kind: ActorKindValue;
@@ -103,9 +118,46 @@ export class AttendanceService {
     workerId: string,
     bookingId: string,
     kind: 'IN' | 'OUT',
+    coords?: CheckInDto,
   ): Promise<AttendanceView> {
     const booking = await this.bookings.getSummary(bookingId).catch(() => null);
     if (!booking || booking.workerId !== workerId) throw this.bookingNotFound();
+    if (kind === 'IN' && coords) {
+      const hasLat = coords.latitude !== undefined && coords.latitude !== null;
+      const hasLng = coords.longitude !== undefined && coords.longitude !== null;
+      if (hasLat !== hasLng) {
+        throw new DomainException(
+          ErrorCode.VALIDATION_FAILED,
+          'Both latitude and longitude must be provided together',
+          HttpStatus.BAD_REQUEST,
+          [
+            {
+              field: hasLat ? 'longitude' : 'latitude',
+              messages: ['latitude and longitude must be provided together'],
+            },
+          ],
+        );
+      }
+      if (hasLat && hasLng && typeof this.bookings.getServiceCoordinates === 'function') {
+        const target = await this.bookings.getServiceCoordinates(booking.id);
+        if (target) {
+          const distance = haversineMeters(
+            coords.latitude!,
+            coords.longitude!,
+            target.latitude,
+            target.longitude,
+          );
+          if (distance > CHECK_IN_GEOFENCE_MAX_METERS) {
+            throw new DomainException(
+              AttendanceErrorCode.GEOFENCE_VIOLATION,
+              `Check-in location must be within ${CHECK_IN_GEOFENCE_MAX_METERS} metres of the service address`,
+              HttpStatus.UNPROCESSABLE_ENTITY,
+              [{ field: 'distanceMeters', messages: [String(Math.round(distance))] }],
+            );
+          }
+        }
+      }
+    }
     if (
       kind === 'IN' &&
       booking.status === 'CONFIRMED' &&

@@ -1,6 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEnum, IsIn, IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsLatitude,
+  IsLongitude,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+} from 'class-validator';
 import { PageQueryDto } from '../../../common/pagination/pagination';
 import { WorkerDisplayView } from '../../booking/dto/booking.dto';
 
@@ -16,6 +26,19 @@ export type AttendanceStatusValue = (typeof ATTENDANCE_STATUSES)[number];
 export type ActorKindValue = 'WORKER' | 'CUSTOMER' | 'ADMIN';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Worker GPS check-in payload. Both coordinates must be provided together when sent. */
+export class CheckInDto {
+  @ApiPropertyOptional({ example: 17.4483, description: 'Device latitude (-90 to 90).' })
+  @IsOptional()
+  @IsLatitude()
+  latitude?: number;
+
+  @ApiPropertyOptional({ example: 78.3915, description: 'Device longitude (-180 to 180).' })
+  @IsOptional()
+  @IsLongitude()
+  longitude?: number;
+}
 
 /** A worker records TODAY only; the date is not a field they can choose. */
 export class RecordAttendanceDto {

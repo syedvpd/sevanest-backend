@@ -571,6 +571,7 @@ export class WorkerProfileResponse {
   gender!: string | null;
   @ApiProperty({ nullable: true, type: Number }) experienceMonths!: number | null;
   @ApiProperty({ nullable: true, type: Number }) expectedSalary!: number | null;
+  @ApiProperty({ nullable: true, type: String }) chargePeriod!: string | null;
   @ApiProperty({ nullable: true, type: String }) preferredLanguage!: string | null;
   @ApiProperty({ type: [String] }) languages!: string[];
   @ApiProperty({ type: WorkerAddressResponse, nullable: true })

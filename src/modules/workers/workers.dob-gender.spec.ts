@@ -38,6 +38,7 @@ describe('Worker DOB and Gender Registration & Profile Fields', () => {
     activatedAt: null,
     experienceMonths: 24,
     expectedSalary: 25000,
+    chargePeriod: null,
     preferredLanguage: 'hi',
     address: null,
     emergencyContact: null,

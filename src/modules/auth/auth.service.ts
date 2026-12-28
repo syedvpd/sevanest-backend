@@ -49,7 +49,7 @@ export class AuthService {
   }
 
   async verifyOtp(
-    input: { mobile: string; otp: string; appType: AppType },
+    input: { mobile: string; otp: string; appType: AppType; intent?: 'LOGIN' | 'REGISTER' },
     device: DeviceInfo,
   ): Promise<LoginResult> {
     try {
@@ -61,6 +61,13 @@ export class AuthService {
 
     const { user, isNewUser } = await this.users.findOrCreateByMobile(input.mobile, input.appType);
     this.assertCanLogin(user, input.appType);
+    if (input.intent === 'REGISTER' && !isNewUser) {
+      throw new DomainException(
+        AuthErrorCode.ACCOUNT_ALREADY_EXISTS,
+        'An account already exists for this mobile number. Please log in instead.',
+        HttpStatus.CONFLICT,
+      );
+    }
 
     const tokens = await this.sessions.startSession(user.id, device);
     await this.audit.record({

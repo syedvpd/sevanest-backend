@@ -46,6 +46,15 @@ export class VerifyOtpDto extends RequestOtpDto {
   @IsString()
   @MaxLength(100)
   deviceName?: string;
+
+  @ApiPropertyOptional({
+    enum: ['LOGIN', 'REGISTER'],
+    description:
+      'Optional flow intent. When REGISTER is sent for an already-existing account, returns 409 ACCOUNT_ALREADY_EXISTS without creating a session.',
+  })
+  @IsOptional()
+  @IsIn(['LOGIN', 'REGISTER'])
+  intent?: 'LOGIN' | 'REGISTER';
 }
 
 export class AdminLoginDto {

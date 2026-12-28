@@ -1194,6 +1194,7 @@ export class WorkersService {
       submittedAt: worker.submittedAt,
       experienceMonths: worker.experienceMonths,
       expectedSalary: worker.expectedSalary,
+      chargePeriod: worker.chargePeriod ?? null,
       preferredLanguage: worker.preferredLanguage,
       languages: worker.languages,
       address: worker.address,

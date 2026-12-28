@@ -1195,6 +1195,20 @@ export class BookingService {
     };
   }
 
+  /** Service address coordinates for attendance geofence validation (null when unavailable). */
+  async getServiceCoordinates(
+    bookingId: string,
+  ): Promise<{ latitude: number; longitude: number } | null> {
+    const booking = await this.repository.findById(bookingId);
+    if (!booking?.addressId) return null;
+    const address = await this.customers.findActiveAddressForBooking(
+      booking.customerUserId,
+      booking.addressId,
+    );
+    if (address?.latitude == null || address?.longitude == null) return null;
+    return { latitude: address.latitude, longitude: address.longitude };
+  }
+
   /** The requirement of a booking in the vocabulary Matching understands. */
   async getRequirement(bookingId: string): Promise<{
     customerUserId: string;

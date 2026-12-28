@@ -30,6 +30,7 @@ import {
   AttendanceSummaryQuery,
   AttendanceSummaryView,
   AttendanceView,
+  CheckInDto,
   CorrectAttendanceDto,
   RaiseExceptionDto,
   RecordAttendanceDto,
@@ -85,9 +86,10 @@ export class WorkerAttendanceController {
   async checkIn(
     @Param('bookingId', ParseUUIDPipe) bookingId: string,
     @CurrentUser() user: AuthenticatedUser,
+    @Body() dto?: CheckInDto,
   ): Promise<AttendanceView> {
     const ref = await this.workers.requireRefByUserId(user.userId);
-    return this.attendance.workerCheck(user.userId, ref.workerId, bookingId, 'IN');
+    return this.attendance.workerCheck(user.userId, ref.workerId, bookingId, 'IN', dto);
   }
 
   @Post('check-out')

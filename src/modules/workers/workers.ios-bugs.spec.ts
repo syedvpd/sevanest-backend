@@ -38,6 +38,7 @@ describe('Worker iOS Bugs — Address, Per-Service Experience, Profile & Email (
     activatedAt: null,
     experienceMonths: null,
     expectedSalary: 20000,
+    chargePeriod: null,
     preferredLanguage: 'hi',
     address: { line: '12 Main Rd', area: 'Madhapur', city: 'Hyderabad', pincode: '500081' },
     emergencyContact: { name: 'Sita Devi', mobile: '+919876543210', relationship: null },

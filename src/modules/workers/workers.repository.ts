@@ -47,6 +47,10 @@ const PROFILE_SELECT = {
   updatedAt: true,
   languages: { select: { languageCode: true }, orderBy: { languageCode: 'asc' } },
   skills: { select: { categoryId: true, experienceMonths: true } },
+  workPreferences: {
+    select: { chargePeriod: true },
+    orderBy: { updatedAt: 'desc' },
+  },
   categoryEngagements: {
     select: { categoryId: true, engagementPreference: true },
     orderBy: [{ categoryId: 'asc' }, { engagementPreference: 'asc' }],
@@ -70,6 +74,7 @@ export interface WorkerRecord {
   activatedAt: Date | null;
   experienceMonths: number | null;
   expectedSalary: number | null;
+  chargePeriod: string | null;
   preferredLanguage: string | null;
   address: { line: string; area: string; city: string; pincode: string } | null;
   emergencyContact: { name: string; mobile: string; relationship: string | null } | null;
@@ -124,6 +129,7 @@ function toRecord(row: ProfileRow): WorkerRecord {
     activatedAt: row.activatedAt,
     experienceMonths: row.experienceMonths,
     expectedSalary: row.expectedSalary === null ? null : Number(row.expectedSalary),
+    chargePeriod: row.workPreferences.find((p) => p.chargePeriod !== null)?.chargePeriod ?? null,
     preferredLanguage: row.preferredLanguage,
     address:
       row.addressLine === null
