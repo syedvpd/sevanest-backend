@@ -567,6 +567,8 @@ describe('Verification API (integration)', () => {
           'decidedAt',
           'dueAt',
           'isOverdue',
+          'isRecheck',
+          'recheckAt',
           'reviewerUserId',
           'slaFlags',
           'status',
