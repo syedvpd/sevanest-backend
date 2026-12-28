@@ -126,7 +126,7 @@ describe('Outbox recovery, re-check reminders and Redis failure (integration)', 
         400,
       );
       expect((await as(api, admin).post(`${BASE}/outbox-events/${UNKNOWN_ID}/retry`)).status).toBe(
-        409,
+        404,
       );
       expect(
         (await api.prisma.outboxEvent.findUniqueOrThrow({ where: { id } })).failedAt,
