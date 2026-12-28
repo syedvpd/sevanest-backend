@@ -443,4 +443,18 @@ export class CustomersRepository {
     ]);
     return { items, total };
   }
+
+  /** Batched total booking counts keyed by customer userId (uses booking customerUserId index). */
+  async bookingCountsByUserIds(
+    userIds: string[],
+    db: Db = this.prisma,
+  ): Promise<Map<string, number>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await db.booking.groupBy({
+      by: ['customerUserId'],
+      where: { customerUserId: { in: userIds } },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((r) => [r.customerUserId, r._count._all]));
+  }
 }

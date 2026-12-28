@@ -298,9 +298,10 @@ export class CustomersService {
       skipFor(query),
       query.limit,
     );
-    const [userList, defaultAddresses] = await Promise.all([
+    const [userList, defaultAddresses, bookingCounts] = await Promise.all([
       this.users.findManyByIds(items.map((p) => p.userId)),
       this.repository.defaultAddressesByCustomerIds(items.map((p) => p.id)),
+      this.repository.bookingCountsByUserIds(items.map((p) => p.userId)),
     ]);
     const users = new Map(userList.map((u) => [u.id, u]));
     return {
@@ -310,6 +311,7 @@ export class CustomersService {
           users.get(profile.userId) ?? null,
           false,
           defaultAddresses.get(profile.id) ?? null,
+          bookingCounts.get(profile.userId) ?? 0,
         ),
       ),
       meta: { page: query.page, limit: query.limit, total },
@@ -318,9 +320,10 @@ export class CustomersService {
 
   async adminGet(customerId: string): Promise<AdminCustomerDetail> {
     const profile = await this.requireCustomer(customerId);
-    const [user, addresses] = await Promise.all([
+    const [user, addresses, bookingCounts] = await Promise.all([
       this.users.findById(profile.userId),
       this.repository.listAllAddresses(profile.id),
+      this.repository.bookingCountsByUserIds([profile.userId]),
     ]);
     const addressViews = await Promise.all(
       addresses.map(async (address) => {
@@ -350,7 +353,13 @@ export class CustomersService {
       addresses[0] ??
       null;
     return {
-      ...this.toSummary(profile, user, false, primaryAddress),
+      ...this.toSummary(
+        profile,
+        user,
+        false,
+        primaryAddress,
+        bookingCounts.get(profile.userId) ?? 0,
+      ),
       updatedAt: profile.updatedAt,
       addresses: addressViews,
     };
@@ -451,6 +460,7 @@ export class CustomersService {
     user: UserRecord | null,
     maskedMobile: boolean,
     address: AddressRecord | null = null,
+    bookingCount = 0,
   ): AdminCustomerSummary {
     const fullAddress = address
       ? [address.line, address.line2, address.area, address.city, address.state, address.pincode]
@@ -469,6 +479,7 @@ export class CustomersService {
       locality: address?.area ?? null,
       city: address?.city ?? null,
       fullAddress,
+      bookingCount,
       createdAt: profile.createdAt,
     };
   }

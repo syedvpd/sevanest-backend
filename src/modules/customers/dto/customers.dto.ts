@@ -288,6 +288,8 @@ export class AdminCustomerSummary {
   city!: string | null;
   @ApiProperty({ nullable: true, type: String, description: 'Formatted default/active address.' })
   fullAddress!: string | null;
+  @ApiProperty({ description: 'Total number of bookings created by this customer.' })
+  bookingCount!: number;
   @ApiProperty() createdAt!: Date;
 }
 

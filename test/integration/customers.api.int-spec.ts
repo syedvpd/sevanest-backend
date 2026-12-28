@@ -665,6 +665,7 @@ describe('Customers API (integration)', () => {
         expect(row.mobile).toMatch(/^\+91\d{10}$/);
         expect(Object.keys(row).sort()).toEqual([
           'accountStatus',
+          'bookingCount',
           'city',
           'createdAt',
           'email',
