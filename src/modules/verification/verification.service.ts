@@ -653,7 +653,8 @@ export class VerificationService {
     const statuses: EffectiveCheckStatus[] = query.status
       ? [query.status]
       : ['SUBMITTED', 'IN_REVIEW'];
-    const { items, total, uploadedByCheck } = await this.repository.queue(
+    const today = indiaToday();
+    const { items, total, uploadedByCheck, recheckByCheck } = await this.repository.queue(
       {
         statuses,
         checkType: query.checkType,
@@ -678,6 +679,9 @@ export class VerificationService {
         ...this.slaView(c),
         applicationReference: c.applicationReference,
         decidedAt: this.decidedAt(c),
+        recheckAt: c.recheckAt,
+        isRecheck:
+          Boolean(recheckByCheck?.get(c.id)) || effectiveStatus(c, today) === 'RECHECK_DUE',
         uploadedDocuments: uploadedByCheck.get(c.id) ?? 0,
       })),
       meta: { page: query.page, limit: query.limit, total },

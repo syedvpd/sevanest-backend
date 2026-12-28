@@ -461,6 +461,18 @@ export class QueueItem {
     description: 'When the check was approved or rejected.',
   })
   decidedAt!: Date | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    example: '2027-10-09',
+    description: 'Scheduled re-check/expiry date (YYYY-MM-DD), if set.',
+  })
+  recheckAt!: string | null;
+  @ApiProperty({
+    description:
+      'True when this check is an admin-requested recheck (APPROVED -> IN_REVIEW) or is currently RECHECK_DUE.',
+  })
+  isRecheck!: boolean;
   @ApiProperty() uploadedDocuments!: number;
 }
 

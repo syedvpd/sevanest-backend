@@ -295,6 +295,7 @@ export class VerificationRepository {
     >;
     total: number;
     uploadedByCheck: Map<string, number>;
+    recheckByCheck: Map<string, boolean>;
   }> {
     const worker: Prisma.WorkerProfileWhereInput = {
       ...(filter.categoryId ? { skills: { some: { categoryId: filter.categoryId } } } : {}),
@@ -344,13 +345,22 @@ export class VerificationRepository {
       }),
       this.prisma.workerVerificationCheck.count({ where }),
     ]);
-    const counts = rows.length
-      ? await this.prisma.verificationDocument.groupBy({
-          by: ['checkId'],
-          where: { checkId: { in: rows.map((r) => r.id) }, status: 'UPLOADED' },
-          _count: { _all: true },
-        })
-      : [];
+    const checkIds = rows.map((r) => r.id);
+    const [counts, latestEvents] = checkIds.length
+      ? await Promise.all([
+          this.prisma.verificationDocument.groupBy({
+            by: ['checkId'],
+            where: { checkId: { in: checkIds }, status: 'UPLOADED' },
+            _count: { _all: true },
+          }),
+          this.prisma.workerVerificationEvent.findMany({
+            where: { checkId: { in: checkIds } },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            distinct: ['checkId'],
+            select: { checkId: true, fromStatus: true, toStatus: true },
+          }),
+        ])
+      : [[], []];
     return {
       items: rows.map((r) => ({
         ...toCheck(r),
@@ -360,6 +370,12 @@ export class VerificationRepository {
       })),
       total,
       uploadedByCheck: new Map(counts.map((c) => [c.checkId, c._count._all])),
+      recheckByCheck: new Map(
+        latestEvents.map((e) => [
+          e.checkId,
+          e.fromStatus === 'APPROVED' && e.toStatus === 'IN_REVIEW',
+        ]),
+      ),
     };
   }
 
