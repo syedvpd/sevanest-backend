@@ -539,9 +539,9 @@ describe('Users API (integration)', () => {
         expect((await get(verifier, '/api/v1/admin/payments')).status).toBe(403);
         expect((await get(verifier, '/api/v1/admin/support/tickets')).status).toBe(403);
 
-        // Support Executive: tickets yes; KYC, payments and booking changes no
+        // Support Executive: tickets yes; KYC, payments, bookings and booking changes no (DEF-007)
         expect((await get(support, '/api/v1/admin/support/tickets')).status).toBe(200);
-        expect((await get(support, '/api/v1/admin/bookings')).status).toBe(200);
+        expect((await get(support, '/api/v1/admin/bookings')).status).toBe(403);
         expect((await post(support, approve)).status).toBe(403);
         expect((await get(support, '/api/v1/admin/payments')).status).toBe(403);
         expect((await get(support, '/api/v1/admin/verification/queue')).status).toBe(403);
