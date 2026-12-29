@@ -69,7 +69,11 @@ function timelineOf(r: InterviewRecord): InterviewView['timeline'] {
     t.push({ title: 'Declined by the worker', state: 'failed', at: r.updatedAt });
   if (r.status === 'CANCELLED') t.push({ title: 'Cancelled', state: 'failed', at: r.cancelledAt });
   if (r.scheduledAt && (r.status === 'CONFIRMED' || r.status === 'COMPLETED'))
-    t.push({ title: 'Confirmed', state: 'done', at: r.scheduledAt });
+    t.push({
+      title: 'Confirmed',
+      state: 'done',
+      at: r.status === 'CONFIRMED' ? r.updatedAt : null,
+    });
   if (r.status === 'CONFIRMED') t.push({ title: 'Outcome', state: 'upcoming', at: null });
   if (r.status === 'COMPLETED') t.push({ title: 'Completed', state: 'done', at: r.completedAt });
   return t;

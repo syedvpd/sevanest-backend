@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { DomainException } from '../../common/errors/domain.exception';
 import { BookingService } from './booking.service';
-import { InterviewErrorCode, InterviewService } from './interview.service';
+import { InterviewErrorCode, InterviewService, toInterviewView } from './interview.service';
 
 describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () => {
   const baseBooking = {
@@ -407,6 +407,68 @@ describe('Customer interview & booking fixes (IT-028, IT-029, SLOT_TAKEN)', () =
         expect(domainErr.getStatus()).toBe(HttpStatus.CONFLICT);
         expect(domainErr.code).toBe(InterviewErrorCode.SLOT_TAKEN);
       }
+    });
+  });
+
+  describe('DEF_015: interview timeline Confirmed timestamp', () => {
+    it('uses updatedAt (not future scheduledAt) for Confirmed entry when CONFIRMED, and null when COMPLETED', () => {
+      const createdAt = new Date('2026-12-11T10:51:08.009Z');
+      const confirmedAt = new Date('2026-12-11T11:05:00.000Z');
+      const futureScheduledAt = new Date('2026-12-13T05:30:00.000Z');
+      const completedAt = new Date('2026-12-13T06:00:00.000Z');
+
+      const confirmedView = toInterviewView(
+        {
+          id: 'iv-1',
+          bookingId: 'b-1',
+          type: 'INTERVIEW',
+          status: 'CONFIRMED',
+          requestedByKind: 'CUSTOMER',
+          requestedByUserId: 'cust-1',
+          preferredAt: futureScheduledAt,
+          scheduledAt: futureScheduledAt,
+          proposedAt: null,
+          proposedByKind: null,
+          note: null,
+          declineReason: null,
+          cancelReason: null,
+          outcomeNote: null,
+          completedAt: null,
+          cancelledAt: null,
+          createdAt,
+          updatedAt: confirmedAt,
+        },
+        'WORKER',
+      );
+      const confirmedEntry = confirmedView.timeline.find((e) => e.title === 'Confirmed');
+      expect(confirmedEntry?.at).toEqual(confirmedAt);
+      expect(confirmedEntry?.at).not.toEqual(futureScheduledAt);
+
+      const completedView = toInterviewView(
+        {
+          id: 'iv-1',
+          bookingId: 'b-1',
+          type: 'INTERVIEW',
+          status: 'COMPLETED',
+          requestedByKind: 'CUSTOMER',
+          requestedByUserId: 'cust-1',
+          preferredAt: futureScheduledAt,
+          scheduledAt: futureScheduledAt,
+          proposedAt: null,
+          proposedByKind: null,
+          note: null,
+          declineReason: null,
+          cancelReason: null,
+          outcomeNote: 'Good',
+          completedAt,
+          cancelledAt: null,
+          createdAt,
+          updatedAt: completedAt,
+        },
+        'WORKER',
+      );
+      const completedConfirmedEntry = completedView.timeline.find((e) => e.title === 'Confirmed');
+      expect(completedConfirmedEntry?.at).toBeNull();
     });
   });
 });
