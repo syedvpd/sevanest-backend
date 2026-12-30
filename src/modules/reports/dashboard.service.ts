@@ -22,17 +22,52 @@ export interface DashboardView {
   };
 }
 
+const DASHBOARD_CACHE_TTL_MS = 15_000;
+const MAX_DASHBOARD_CACHE_ENTRIES = 50;
+
 /**
  * The operations dashboard (FRD FM-14 step 1: bookings, active workers, pending KYC, complaints, replacements, collections).
  * FRD section 2 gives each role a different slice ("Limited (KYC)", "Limited (support)"), so each section is shown only to a
  * caller holding the permission that already guards the same data elsewhere - the dashboard never widens access, and no
- * role-to-section table has to be invented. Counts are current, read-only and each section is one aggregate statement.
+ * role-to-section table has to be invented. Counts are current, read-only and each section is one aggregate statement,
+ * cached briefly per permission slice to avoid bursting aggregate queries against the DB pool.
  */
 @Injectable()
 export class DashboardService {
+  private readonly cache = new Map<string, { expiresAt: number; value: DashboardView }>();
+  private readonly inflight = new Map<string, Promise<DashboardView>>();
+
   constructor(private readonly repository: ReportsRepository) {}
 
   async build(permissions: readonly string[]): Promise<DashboardView> {
+    const key = [...new Set(permissions)].sort().join(',');
+    const now = Date.now();
+    const cached = this.cache.get(key);
+    if (cached && cached.expiresAt > now) {
+      return cached.value;
+    }
+
+    const pending = this.inflight.get(key);
+    if (pending) return pending;
+
+    const promise = this.compute(permissions)
+      .then((value) => {
+        if (this.cache.size >= MAX_DASHBOARD_CACHE_ENTRIES) {
+          const oldestKey = this.cache.keys().next().value;
+          if (oldestKey !== undefined) this.cache.delete(oldestKey);
+        }
+        this.cache.set(key, { expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS, value });
+        return value;
+      })
+      .finally(() => {
+        this.inflight.delete(key);
+      });
+
+    this.inflight.set(key, promise);
+    return promise;
+  }
+
+  private async compute(permissions: readonly string[]): Promise<DashboardView> {
     const has = (code: string): boolean => permissions.includes(code);
     const today = indiaToday();
     const monthStart = `${today.slice(0, 8)}01`;

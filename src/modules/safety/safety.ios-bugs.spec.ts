@@ -45,6 +45,7 @@ describe('Safety & Support iOS Bugs (BUG-014, 016, 028, 029)', () => {
       } as unknown as BookingService;
       const workers = {
         findRefByUserId: jest.fn().mockResolvedValue({ workerId: 'worker-1', userId: 'user-w1' }),
+        workerIdsByUserIds: jest.fn().mockResolvedValue(new Map([['user-w1', 'worker-1']])),
       } as unknown as WorkersService;
 
       safety = new SafetyService(

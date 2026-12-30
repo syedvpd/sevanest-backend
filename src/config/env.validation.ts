@@ -700,15 +700,15 @@ export class EnvironmentVariables {
   BOOKING_TRAVEL_BUFFER_MINUTES: number = 0;
 
   /**
-   * Seconds a customer worker-search page may be served from an in-process cache shared by customers without blocks. 0 = off (the
-   * default: every search reads the database). A small value (10-30) trades a little freshness of the list for a large cut in database
-   * work; booking confirmation always re-checks eligibility and busy hours, so a stale card can never produce a wrong booking.
+   * Seconds a customer worker-search page may be served from an in-process cache shared by customers without blocks. 0 = off
+   * (every search reads the database). Default 15 trades a few seconds of list freshness for a large cut in database work;
+   * booking confirmation always re-checks eligibility and busy hours, so a stale card can never produce a wrong booking.
    */
   @Type(() => Number)
   @IsInt()
   @Min(0)
   @Max(300)
-  SEARCH_CACHE_TTL_SECONDS: number = 0;
+  SEARCH_CACHE_TTL_SECONDS: number = 15;
 
   /**
    * Automatically mark a customer VERIFIED once they have a complete profile and an active address (and PENDING again without one). Staff

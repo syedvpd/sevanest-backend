@@ -386,6 +386,7 @@ export class BookingRepository {
         },
       },
       select: { id: true },
+      take: 200,
     });
     return rows.map((r) => r.id);
   }
@@ -441,6 +442,7 @@ export class BookingRepository {
     const rows = await db.bookingEvent.findMany({
       where: { bookingId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 200,
     });
     return rows.map((r) => ({
       bookingId: r.bookingId,

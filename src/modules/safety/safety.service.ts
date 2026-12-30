@@ -70,16 +70,18 @@ export class SafetyService {
     const rows = await this.prisma.userBlock.findMany({
       where: { blockerUserId: actor.userId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 200,
     });
-    const views: BlockView[] = [];
-    for (const row of rows) {
-      let workerId: string | null = null;
-      if (actor.kind === 'CUSTOMER') {
-        workerId = (await this.workers.findRefByUserId(row.blockedUserId))?.workerId ?? null;
-      }
-      views.push({ id: row.id, workerId, createdAt: row.createdAt });
-    }
-    return views;
+    if (rows.length === 0) return [];
+    const workerIds =
+      actor.kind === 'CUSTOMER'
+        ? await this.workers.workerIdsByUserIds(rows.map((r) => r.blockedUserId))
+        : new Map<string, string>();
+    return rows.map((row) => ({
+      id: row.id,
+      workerId: actor.kind === 'CUSTOMER' ? (workerIds.get(row.blockedUserId) ?? null) : null,
+      createdAt: row.createdAt,
+    }));
   }
 
   async unblock(actor: SafetyActor, blockId: string): Promise<void> {

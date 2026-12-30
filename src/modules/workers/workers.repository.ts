@@ -250,6 +250,17 @@ export class WorkersRepository {
     return new Map(rows.map((r) => [r.id, r.name]));
   }
 
+  /** Worker profile ids keyed by user id in one statement (avoids N+1 lookups). */
+  async workerIdsByUserIds(userIds: readonly string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(userIds)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.prisma.workerProfile.findMany({
+      where: { userId: { in: unique } },
+      select: { id: true, userId: true },
+    });
+    return new Map(rows.map((r) => [r.userId, r.id]));
+  }
+
   /** Names and phone numbers of several workers in one statement. */
   async contactsByIds(ids: string[]): Promise<Map<string, { name: string; phone: string | null }>> {
     if (ids.length === 0) return new Map();

@@ -169,6 +169,11 @@ export class WorkersService {
     return this.repository.namesByIds(ids);
   }
 
+  /** Contract for Safety: worker profile ids keyed by user id in one statement. */
+  workerIdsByUserIds(userIds: readonly string[]): Promise<Map<string, string>> {
+    return this.repository.workerIdsByUserIds(userIds);
+  }
+
   /** Contract for Booking: the stored names and contact phone numbers of these workers, keyed by worker id. */
   contactsByIds(ids: string[]): Promise<Map<string, { name: string; phone: string | null }>> {
     return this.repository.contactsByIds(ids);

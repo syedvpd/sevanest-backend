@@ -109,6 +109,7 @@ export class InterviewRepository {
     return await this.prisma.interviewTrial.findMany({
       where: { bookingId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 100,
     });
   }
 

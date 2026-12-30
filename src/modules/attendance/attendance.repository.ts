@@ -138,6 +138,7 @@ export class AttendanceRepository {
     return this.prisma.attendanceEvent.findMany({
       where: { recordId: { in: recordIds } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 500,
     });
   }
 

@@ -5,6 +5,15 @@ import { AppConfigService } from '../../config/app-config.service';
 import { recordQuery } from '../../common/request-context/request-context';
 import { PrismaClient } from '../../generated/prisma/client';
 
+function isSupabaseSessionPooler(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname.endsWith('.pooler.supabase.com') && (parsed.port === '' || parsed.port === '5432');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Single Prisma client for the process (PostgreSQL is the source of truth). Only repositories should inject this;
  * controllers and services go through their module's repository.
@@ -14,12 +23,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly logger = new Logger(PrismaService.name);
   private healthPool?: Pool;
   private readonly healthUrl: string;
+  private readonly sessionPooler: boolean;
 
   constructor(config: AppConfigService) {
+    const sessionPooler = isSupabaseSessionPooler(config.databaseUrl);
+    const poolMax = sessionPooler ? Math.min(config.databasePoolMax, 3) : config.databasePoolMax;
     super({
       adapter: new PrismaPg({
         connectionString: config.databaseUrl,
-        max: config.databasePoolMax,
+        max: poolMax,
         query_timeout: config.databaseQueryTimeoutMs,
       }),
       ...(config.requestTimingLog
@@ -27,6 +39,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         : {}),
     });
     this.healthUrl = config.databaseUrl;
+    this.sessionPooler = sessionPooler;
+    if (sessionPooler && config.databasePoolMax > 3) {
+      this.logger.warn(
+        `Supabase session pooler (:5432) detected; capping Prisma pool from ${config.databasePoolMax} to ${poolMax} per process (use :6543 transaction pooler for higher concurrency)`,
+      );
+    }
     if (config.requestTimingLog) {
       // Only the duration is read: the statement text and its parameters are deliberately never touched.
       (this as unknown as { $on(event: 'query', cb: (e: { duration: number }) => void): void }).$on(
@@ -43,10 +61,14 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   }
 
   /**
-   * Readiness check on its own single connection, never on the shared pool: when traffic has used every pooled connection the
-   * probe would otherwise queue behind it, time out and report a busy instance as down (F-012). A dead database still fails it.
+   * Readiness check on its own single connection when pool headroom allows, or on the shared pool under Supabase session mode
+   * (where every extra idle pool connection counts against the 15-client session limit).
    */
   async ping(timeoutMs = 2000): Promise<void> {
+    if (this.sessionPooler) {
+      await this.$queryRaw`SELECT 1`;
+      return;
+    }
     if (!this.healthPool) {
       this.healthPool = new Pool({
         connectionString: this.healthUrl,
