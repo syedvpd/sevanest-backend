@@ -8,7 +8,10 @@ import { PrismaClient } from '../../generated/prisma/client';
 function isSupabaseSessionPooler(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.hostname.endsWith('.pooler.supabase.com') && (parsed.port === '' || parsed.port === '5432');
+    return (
+      parsed.hostname.endsWith('.pooler.supabase.com') &&
+      (parsed.port === '' || parsed.port === '5432')
+    );
   } catch {
     return false;
   }
