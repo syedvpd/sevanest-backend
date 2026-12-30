@@ -251,6 +251,9 @@ export class SessionService implements OnModuleInit {
     token: string,
     platform: DevicePlatform,
   ): Promise<void> {
+    if (await this.repository.isDeviceTokenBound({ userId, sessionId, token, platform })) {
+      return;
+    }
     const bind = (): Promise<void> =>
       this.repository.transaction((tx) =>
         this.repository.bindDeviceToken({ userId, sessionId, token, platform }, tx),

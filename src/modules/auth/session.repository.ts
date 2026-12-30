@@ -166,6 +166,24 @@ export class SessionRepository {
     return (await this.prisma.deviceToken.deleteMany({ where: { sessionId, userId } })).count;
   }
 
+  async isDeviceTokenBound(input: {
+    userId: string;
+    sessionId: string;
+    token: string;
+    platform: DevicePlatform;
+  }): Promise<boolean> {
+    const existing = await this.prisma.deviceToken.findUnique({
+      where: { sessionId: input.sessionId },
+      select: { userId: true, token: true, platform: true },
+    });
+    return (
+      existing !== null &&
+      existing.userId === input.userId &&
+      existing.token === input.token &&
+      existing.platform === input.platform
+    );
+  }
+
   /** Binds a push token to exactly one session. A token already bound elsewhere (reinstall, other user) is moved. */
   async bindDeviceToken(
     input: { userId: string; sessionId: string; token: string; platform: DevicePlatform },
